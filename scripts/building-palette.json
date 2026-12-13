@@ -1,0 +1,146 @@
+{
+  "land": {
+    "id": "VariableID:4716:6694",
+    "hex": "#dce8d1"
+  },
+  "landL": {
+    "id": "VariableID:4716:6695",
+    "hex": "#aaba98"
+  },
+  "landR": {
+    "id": "VariableID:4716:6696",
+    "hex": "#8c9e7d"
+  },
+  "wood": {
+    "id": "VariableID:4716:6704",
+    "hex": "#ad8663"
+  },
+  "woodD": {
+    "id": "VariableID:4716:6705",
+    "hex": "#846348"
+  },
+  "woodL": {
+    "id": "VariableID:4716:6706",
+    "hex": "#ceb08a"
+  },
+  "tree": {
+    "id": "VariableID:4716:6707",
+    "hex": "#799a70"
+  },
+  "treeD": {
+    "id": "VariableID:4716:6708",
+    "hex": "#537b61"
+  },
+  "treeL": {
+    "id": "VariableID:4716:6709",
+    "hex": "#9eb38b"
+  },
+  "cream": {
+    "id": "VariableID:4716:6710",
+    "hex": "#eee8d4"
+  },
+  "clay": {
+    "id": "VariableID:4716:6711",
+    "hex": "#a47d65"
+  },
+  "soil": {
+    "id": "VariableID:4716:6712",
+    "hex": "#a48a67"
+  },
+  "line": {
+    "id": "VariableID:4716:6713",
+    "hex": "#607a66"
+  },
+  "glass": {
+    "id": "VariableID:4716:6703",
+    "hex": "#b7d5d0"
+  },
+  "res": {
+    "id": "VariableID:4755:6694",
+    "hex": "#69a46c"
+  },
+  "resD": {
+    "id": "VariableID:4755:6696",
+    "hex": "#4f8254"
+  },
+  "resL": {
+    "id": "VariableID:4755:6698",
+    "hex": "#a5c79b"
+  },
+  "resRoof": {
+    "id": "VariableID:4755:6700",
+    "hex": "#477a4d"
+  },
+  "com": {
+    "id": "VariableID:4755:6702",
+    "hex": "#5b9fcb"
+  },
+  "comD": {
+    "id": "VariableID:4755:6704",
+    "hex": "#3f79a4"
+  },
+  "comL": {
+    "id": "VariableID:4755:6706",
+    "hex": "#a7cde3"
+  },
+  "comRoof": {
+    "id": "VariableID:4755:6708",
+    "hex": "#386f9c"
+  },
+  "ind": {
+    "id": "VariableID:4755:6710",
+    "hex": "#df944f"
+  },
+  "indD": {
+    "id": "VariableID:4755:6712",
+    "hex": "#ba7238"
+  },
+  "indL": {
+    "id": "VariableID:4755:6714",
+    "hex": "#eec38d"
+  },
+  "indRoof": {
+    "id": "VariableID:4755:6716",
+    "hex": "#ad693a"
+  },
+  "comGlass": {
+    "id": "VariableID:4755:6718",
+    "hex": "#82b7d9"
+  },
+  "red": {
+    "id": "VariableID:4782:30068",
+    "hex": "#b96250"
+  },
+  "redD": {
+    "id": "VariableID:4782:30070",
+    "hex": "#914c42"
+  },
+  "concrete": {
+    "id": "VariableID:4803:39871",
+    "hex": "#c7ced0"
+  },
+  "concreteD": {
+    "id": "VariableID:4803:39872",
+    "hex": "#939ea4"
+  },
+  "concreteL": {
+    "id": "VariableID:4803:39873",
+    "hex": "#e1e5e5"
+  },
+  "luxuryWhite": {
+    "id": "VariableID:4804:39718",
+    "hex": "#f7f7f1"
+  },
+  "luxuryShade": {
+    "id": "VariableID:4804:39719",
+    "hex": "#ced9d6"
+  },
+  "luxuryGlass": {
+    "id": "VariableID:4804:39720",
+    "hex": "#79b9c5"
+  },
+  "luxuryGlassD": {
+    "id": "VariableID:4804:39721",
+    "hex": "#4d8997"
+  }
+}

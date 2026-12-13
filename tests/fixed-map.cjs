@@ -1,0 +1,34 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const {DatabaseSync}=require('node:sqlite');const root=path.resolve(__dirname,'..'),html=require('./helpers/source.cjs').citySource();
+const source=require('./helpers/source.cjs').cityParts(false).source,completion=require('./helpers/source.cjs').cityParts().completion,game=require('./helpers/source.cjs').cityParts().game;
+const nodes={};const node=id=>nodes[id]??={style:{},classList:{remove(){},toggle(){}},getContext:()=>({}),getBoundingClientRect:()=>({left:0,top:0,width:672,height:340}),querySelector:()=>null,querySelectorAll:()=>[]};
+const ctx={embedded:true,$:node,clearTimeout(){},window:{},document:{documentElement:{classList:{contains:()=>false}}}};
+vm.runInNewContext(['city-map.js','city-rules.js','building-assets.js'].map(f=>fs.readFileSync(path.join(root,'public',f),'utf8')).join('\n')+'\n'+source+'\n'+completion+'\nrender=()=>{};draw=()=>{};toast=()=>{};'+game+';window.game=game;window.details=details;setup();',ctx);
+const g=ctx.window.game,MapData=ctx.StudyCityMap;
+(async()=>{
+const {validSave}=await import(path.join(root,'server/validation.js'));
+const payload=()=>({game:JSON.parse(JSON.stringify(g.exportState())),settings:{websites:['docs.google.com'],studyDuration:25,breakDuration:5,configured:true},notes:null});
+let s=g.exportState();assert.equal(s.cells.length,1024);assert.equal(s.cells.filter(c=>c.owned).length,1);assert.equal(s.cells[527].terrain,'grass');assert(!s.cells.some(c=>c.building||c.pending));
+const counts=s.cells.reduce((a,c)=>(a[c.terrain]=(a[c.terrain]||0)+1,a),{});assert.equal(JSON.stringify(counts),JSON.stringify({forest:363,grass:362,water:299}));assert(validSave(payload()));
+g.setBalance(1000);g.select(528);ctx.window.details();assert.match(nodes.details.innerHTML,/Buy plot/);assert(!nodes.details.innerHTML.includes('Choose grass'));
+g.act('buy',528,'water');assert.equal(g.snapshot().bricks,975);assert.equal(g.snapshot().plots[528].terrain,'grass','purchase reveals preset terrain even when old caller supplies another type');assert.equal(g.snapshot().selectedPlot,528,'purchase opens the revealed plot');
+ctx.window.details();assert.equal(nodes.details.innerHTML,'');assert(nodes.details.hidden,'empty plot has no terrain info card');assert(!nodes.details.innerHTML.includes('Change terrain'));
+assert.throws(()=>g.chooseTerrain('forest',528),/preset/);assert.throws(()=>g.act('buy',759),/connected/);
+for(const i of [529,530,531,532,533,526,525,524,523,522,521,520,519,518,517,516])g.act('buy',i);assert.equal(g.snapshot().plots[533].terrain,'water');assert.equal(g.snapshot().plots[516].terrain,'forest');
+g.select(516);ctx.window.details();assert.equal(nodes.details.innerHTML,'');assert(nodes.details.hidden,'empty plot has no terrain info card');g.select(533);ctx.window.details();assert.equal(nodes.details.innerHTML,'');assert(nodes.details.hidden,'empty plot has no terrain info card');
+g.chooseTerrain('road',528);g.act('build',527,'residential');assert(!g.hasBlockedPlans());g.completeStudyBlock();assert.equal(g.snapshot().plots[527].building.type,'residential');assert.throws(()=>g.chooseTerrain('grass',528),/Keep a road/);
+assert(!('cityPoints' in g.snapshot()),'city points retired');assert(validSave(payload()));const latest=payload();g.reset();assert(g.restoreState(latest.game));assert.equal(JSON.stringify(g.exportState()),JSON.stringify(latest.game));
+const legacy={bricks:123,infiniteBricks:false,blocks:2,maxLevel:3,cells:Array.from({length:64},(_,i)=>({r:Math.floor(i/8),c:i%8,terrain:'grass',owned:false,building:null,pending:null}))};
+for(const i of [27,28,35,36,19])legacy.cells[i].owned=true;legacy.cells[19].terrain='road';legacy.cells[27].building={type:'residential',level:3,plots:[27,28,35,36],paidBricks:160};
+assert(validSave({...latest,game:legacy}));assert(g.restoreState(legacy));s=g.exportState();assert.equal(s.bricks,123);assert.equal(s.blocks,2);assert.equal(s.cells[495].terrain,'road');assert.equal(JSON.stringify(s.cells[527].building.plots),JSON.stringify([527,528,559,560]));assert(validSave(payload()));
+legacy.cells[27].building={type:'residential',level:1,plots:[27],paidBricks:40};legacy.cells[28].building=null;legacy.cells[27].pending={type:'residential',level:2,plots:[27,28],upgrade:true,clear:false,cost:40,merge:{index:28,building:{type:'residential',level:1,plots:[28],paidBricks:40}}};
+assert(g.restoreState(legacy));assert.equal(g.exportState().cells[527].pending.merge.index,528);assert.equal(g.exportState().cells[527].pending.merge.building.plots[0],528);assert(validSave(payload()));g.act('cancel',527);assert(g.snapshot().plots[528].building);
+const blank=JSON.parse(JSON.stringify(legacy));blank.cells.forEach(c=>{c.owned=false;c.building=null;c.pending=null});blank.cells[27].owned=true;blank.cells[27].terrain='blank';assert(g.restoreState(blank));assert.equal(g.snapshot().plots[527].terrain,'grass');
+const malformed=payload();malformed.game.cells[0].terrain='grass';assert(!validSave(malformed),'hidden terrain cannot change');malformed.game.cells[0].terrain='forest';malformed.game.cells[528].terrain='road';assert(!validSave(malformed),'unowned road cannot be saved');
+const {default:worker}=await import(path.join(root,'server/index.js'));const db=new DatabaseSync(':memory:');db.exec(fs.readFileSync(path.join(root,'drizzle/0000_chief_boomerang.sql'),'utf8'));
+const DB={prepare(text){const q=db.prepare(text);return {bind(...args){return {async first(){return q.get(...args)},async run(){return q.run(...args)}}}}}};
+db.prepare('INSERT INTO city_save (id,payload,updated_at) VALUES (?,?,?)').run('owner-city',JSON.stringify({...payload(),game:legacy}),1);
+const valid=payload(),request=new Request('https://test.local/api/save',{method:'PUT',headers:{Origin:'https://test.local'},body:JSON.stringify(valid)});const response=await worker.fetch(request,{DB});assert.equal(response.status,200);const loaded=await (await worker.fetch(new Request('https://test.local/api/save'),{DB})).json();assert.equal(JSON.stringify(loaded.save),JSON.stringify(valid));assert.equal(JSON.parse(db.prepare('SELECT payload FROM city_save WHERE id = ?').get('owner-city').payload).game.cells.length,64,'legacy save remains available to the rollback version');db.close();
+for(const type of ['residential','commercial','industrial']){g.reset();g.setBalance(200);g.act('build',527,type);assert.equal(g.snapshot().bricks,160);g.act('buy',528);g.chooseTerrain('road',528);g.completeStudyBlock();assert(!('cityPoints' in g.snapshot()),'city points retired');}
+console.log('PASS: balanced 32×32 map, preset reveal purchases, road conversion, variants, no adjacency points, new saves, legacy buildings and merged-plan migration, malformed-save rejection and Worker/SQLite persistence.');
+})();

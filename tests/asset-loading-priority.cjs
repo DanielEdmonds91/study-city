@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const source=fs.readFileSync('public/city.js','utf8'),html=fs.readFileSync('public/index.html','utf8'),css=fs.readFileSync('public/app.css','utf8');
+const requests=[],context={Image:class{set src(value){this.url=value;requests.push(this)}},artwork:{},requestMapDraw(){},document:{createElement(){return {getContext(){return {drawImage(){},getImageData(){return {}}}}}}}};
+vm.runInNewContext(fs.readFileSync('public/building-assets.js','utf8'),context);
+const start=source.indexOf('  if (typeof Image !== "undefined") for (const [key, a]');
+assert(start>=0,'retain eager building/plan prewarming');
+vm.runInNewContext('const ASSETS=CITY_ASSETS;'+source.slice(start,source.indexOf('  const modelContext',start)),context);
+assert.equal(requests.length,267,'all existing completed/plan/body images remain prewarmed');
+assert(requests.every(i=>i.fetchPriority==='low'));
+assert(requests.every(i=>typeof i.onload==='function'));
+for(const f of ['bricks','keyword-break','keyword-study-block','keyword-plot','road','demolish','tool-residential','tool-commercial','tool-industrial'])assert(html.includes(`fetchpriority="high" href="assets/${f}.svg?v=${f==='keyword-break'?'filled-c-steam-1':f==='bricks'?'original-brick-1':'duotone-c-1'}"`));
+const fonts=css.match(/@font-face\{[^}]+\}/g);assert.equal(fonts.length,6);assert(fonts.every(f=>f.includes('font-display:swap')));
+assert(source.includes('spriteCache.get(key)'));assert(source.includes('frame.id = requestAnimationFrame('));
+console.log('PASS: all267 images still eagerly prewarm at low priority, shared UI icons preload high, six fonts use swap, cache/RAF retained.');

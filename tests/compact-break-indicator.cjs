@@ -1,0 +1,27 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const ctx = {};
+for (const file of ['app-state','study-session','app-view']) vm.runInNewContext(fs.readFileSync('public/'+file+'.js','utf8'),ctx);
+const C=ctx.StudyCityControllers,s=C.appState().initialState();
+let countdown=null,builds=0,html='';
+const button={attrs:{},classList:{add(){}},setAttribute(k,v){this.attrs[k]=v;},querySelector(){return countdown;},set innerHTML(v){html=v;builds++;countdown={textContent:''};}};
+const panel={style:{left:'1088px'},querySelectorAll:()=>[]};
+const view=C.appView({s,T:{},surface:{firstElementChild:{children:[panel]}},cityFrame:{},one:n=>n==='Done'?{style:{},setAttribute(){},querySelectorAll:()=>[{textContent:'Return to break'}]}:null,all:()=>[],named:n=>n==='Reopen Study City'?[button]:[],label(){},game:()=>null,screenKeys:{},fmt:n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0'),captureNotes(){},setupBrowser(){},setupInputs(){},renderPopup(){},scheduleSave(){},renderBricksGuide(){}});
+Object.assign(s,{state:'Break',breakLeft:245});view.render();
+assert.equal(countdown.textContent,'04:05');
+assert.match(html,/assets\/keyword-break.svg/);
+assert.match(html,/alt="" aria-hidden="true"/);
+assert(!html.includes('>Break'));
+assert.equal(button.attrs['aria-label'],'Open Study City. Break 04:05');
+const session=C.studySession({s,game:()=>null,nextRate:()=>2,route:state=>s.state=state,captureNotes(){},render(){},update:()=>view.update(),isStudyPage:()=>true,isResetting:()=>false});
+session.tickSeconds(1);view.update();assert.equal(countdown.textContent,'04:00');
+Object.assign(s,{state:'City',cityFrom:'Break'});session.tickSeconds(1);view.update();assert.equal(countdown.textContent,'03:55');
+for(const state of ['Return','Extended']) {Object.assign(s,{state,reminderLeft:125});view.update();assert.equal(countdown.textContent,state==='Return'?'02:05':'00:00');Object.assign(s,{state:'City',cityFrom:state});view.update();assert.equal(countdown.textContent,state==='Return'?'02:05':'00:00');}
+assert.equal(builds,1,'timer ticks retain one icon and value node');
+console.log('PASS: compact cup-only break indicator, live countdown, city/return/extended states and accessible state label.');
+const css=fs.readFileSync('public/app.css','utf8');
+assert(css.includes('#studyPanel [data-name="Break timer"]{display:flex;align-items:center;gap:8px;width:auto!important}'));
+assert(css.includes('[data-name$="/Break clock icon"],\n#studyPanel [data-name="Break timer"] [data-name="Clock hands"]{display:none!important}'));
+assert(css.includes('#studyPanel [data-name="Break timer"]>p{position:static!important;width:auto!important'));
+console.log('PASS: only city Break timer clock face/hands hidden; label, cup, and live time use non-overlapping flow.');

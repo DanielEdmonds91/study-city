@@ -1,0 +1,8 @@
+const assert=require('node:assert/strict');require('../public/city-map.js');const m=globalThis.StudyCityMap;
+const cells=m.fresh().cells,counts=cells.reduce((a,p)=>(a[p.terrain]++,a),{grass:0,forest:0,water:0});assert.deepEqual(counts,{grass:362,forest:363,water:299});
+const neighbours=i=>[i>=32?i-32:null,i<992?i+32:null,i%32?i-1:null,i%32<31?i+1:null].filter(i=>i!==null);
+function components(test){const rest=new Set(cells.flatMap((p,i)=>test(p)?[i]:[])),groups=[];while(rest.size){const first=rest.values().next().value,group=[first];rest.delete(first);for(let j=0;j<group.length;j++)for(const n of neighbours(group[j]))if(rest.delete(n))group.push(n);groups.push(group);}return groups.sort((a,b)=>b.length-a.length);}
+const land=components(p=>p.terrain!=='water');assert.equal(land.length,1,'all land belongs to the mainland; no offshore island');
+const woods=components(p=>p.terrain==='forest');assert.equal(woods.length,1,'forest stays connected to the outer woodland, with no isolated central pockets');assert(woods[0].some(i=>i%32===0),'woodland reaches the outer map edge');for(let r=17;r<=24;r++)for(let c=9;c<=15;c++)assert.equal(m.terrain(r*32+c),'grass','city centre is clear of forest');const clearings=components(p=>p.terrain==='grass');assert(clearings.some(g=>g.length>=4&&g.every(i=>neighbours(i).every(n=>cells[n].terrain!=='water'))),'grass clearing lies inside forest');
+for(const i of [527,528,559,560])assert.equal(m.terrain(i),'grass','onboarding and house footprint stay on grass');assert.equal(cells.filter(p=>p.owned).length,1);assert(!cells.some(p=>p.building||p.pending));
+console.log('PASS: terrain counts, one mainland without an offshore island, clear city centre and outer woodland, forest clearing, grass starter and empty hidden map.');

@@ -1,0 +1,13 @@
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const svg=fs.readFileSync('public/assets/tutorial-study-book.svg','utf8');
+const body=svg.match(/<g class="book-body">([\s\S]*?)<\/g>/)[1];
+assert.match(body,/<path d="M4 5c5-1 9 0 12 3 3-3 7-4 12-3v21c-5-1-9 0-12 3-3-3-7-4-12-3V5Z" fill="#507f62"\/>/);
+assert.match(body,/<path d="M16 9v17M8 11l4 1M8 16l4 1M20 12l4-1M20 17l4-1" stroke="white" stroke-width="1.8" stroke-linecap="round"\/>/);
+assert(!/transform|animation/.test(body),'selected C body and white details remain stationary');
+assert.equal((svg.match(/class="book-page-turn"/g)||[]).length,1,'one page turns at a time');
+assert.match(svg,/transform-box:fill-box;transform-origin:0% 50%;animation:turn-page 4.4s/);
+assert.match(svg,/clip-path="url\(#book-pages\)"/,'turning sheet stays within the book silhouette');
+assert.match(svg,/@media\(prefers-reduced-motion:reduce\)\{\.book-page-turn\{animation:none;opacity:0\}\}/);
+assert.match(svg,/viewBox="3 3.55 26 26.6"/,'tight visual bounds preserve the current filled icon space');
+for(const file of ['public/app-view.js','public/city-tutorial.js']) assert(fs.readFileSync(file,'utf8').includes('assets/tutorial-study-book.svg?v=filled-c-page-turn-1'));
+console.log('PASS: exact selected C book silhouette/details, stationary body, one spine-hinged page, clipped motion, tight bounds, reduced motion and both versioned app references.');

@@ -1,0 +1,13 @@
+const assert = require('node:assert/strict'), fs = require('node:fs');
+const html = fs.readFileSync('public/index.html', 'utf8');
+const box = html.match(/<section class="exhibition-controls" aria-labelledby="exhibitionControlsLabel">([\s\S]*?)<\/section>/)?.[1];
+assert(box, 'exhibition controls are grouped in a labelled box');
+assert.match(box, /<h2 id="exhibitionControlsLabel">Exhibition controls<\/h2>/);
+assert.equal((box.match(/<(?:a|button)\b/g) || []).length, 1, 'only Reset prototype remains in the box');
+assert(!html.includes('Watch video'), 'Watch video button is removed');
+assert(fs.existsSync('public/film.html') && fs.existsSync('public/assets/film/study-city-complete-film.mp4'), 'separate film page and video are preserved');
+assert.match(box, /<button id="resetPrototype" type="button" disabled>/);
+assert.match(box, /<span class="reset-subtitle">For new users<\/span>/);
+assert(!box.includes('cityTestControls'), 'unrelated city controls stay outside the box');
+assert.match(html, /<\/div><\/section><section id="cityTestControls"/);
+console.log('PASS: Watch video is removed while Reset prototype, its subtitle, and the separate film page remain.');

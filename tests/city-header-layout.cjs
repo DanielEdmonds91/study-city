@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const c={window:{}};vm.runInNewContext(fs.readFileSync('public/design-templates.js','utf8'),c);
+const city=c.window.FIGMA_TEMPLATES.city,css=fs.readFileSync('public/app.css','utf8'),html=fs.readFileSync('public/city.html','utf8');
+assert.match(city,/data-name="City counters" class="city-header-counters"/);
+assert.match(city,/data-name="Ver 5\/03 Cards and messages\/Timers and brick rewards\/Bricks" class="city-brick-balance"/,'tutorial balance anchor retained');
+assert.match(city,/data-name="Break timer" class="city-break-timer"/,'live timer binding retained');
+assert.match(city,/class="city-break-time"[^>]*>05:00<\/p>/,'live time remains a direct p child');
+assert.match(css,/#studyPanel \.city-header-counters\{[^}]*height:88px!important[^}]*border:0!important;[^}]*background:transparent!important/);
+assert.match(css,/#studyPanel \.city-brick-balance\{height:48px[^}]*border:1px solid #d0d5dd/);
+assert.match(css,/\.city-header-counters \.city-break-timer\{[^}]*width:208px!important;max-width:calc\(100% - 112px\);height:88px!important/);
+assert.match(css,/\.city-break-timer>\.city-break-time\{font-size:40px!important;line-height:48px!important/);
+assert.match(html,/class="controls-select-hand"[^>]*viewBox="0 0 32 32"/);
+assert.match(html, /data-icon-id="select-hand"[\s\S]*?fill="#202124"/,'selected C pointing-hand geometry');
+assert(!html.includes('m7 3 19 14-10 1-4 10L7 3Z'),'old select arrow removed');
+assert.match(html,/aria-label="Left-click to select or build"/,'action description retained');
+assert.match(html,/id="bricks" role="group"/,'native balance target retained');
+console.log('PASS: separate compact balance, large live timer, responsive card widths, stable tutorial/timer anchors, and pointing-hand Select guide.');
