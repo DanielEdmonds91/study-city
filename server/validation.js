@@ -1,5 +1,27 @@
 import '../public/city-rules.js';
 import '../public/city-map.js';
+export function sanitizeNotes(html){
+ if(html==null)return null;
+ const allowed=new Set(['b','strong','i','em','u','br','p','div','span','ul','ol','li']);
+ const dropPattern=/<\s*(script|style|iframe|object|embed|svg|math|template|noscript|head|meta|link)(?=[\s/>])[^>]*>[\s\S]*?(?:<\s*\/\s*\1\s*>|$)/gi;
+ const tagPattern=/<((?:"[^"]*"|'[^']*'|[^>"'])*)>/g;
+ let out=String(html),prev;
+ do{
+  prev=out;
+  out=out.replace(/<!--[\s\S]*?-->/g,'');
+  let dropped;
+  do{dropped=out;out=out.replace(dropPattern,'');}while(out!==dropped);
+  out=out.replace(tagPattern,(_,inner)=>{
+   const m=/^\s*(\/?)\s*([a-zA-Z0-9-]+)(?=[\s/]|$)/.exec(inner);
+   if(!m)return '';
+   const slash=m[1],tag=m[2].toLowerCase();
+   if(!allowed.has(tag))return '';
+   if(tag==='br')return slash?'':'<br>';
+   return `<${slash}${tag}>`;
+  });
+ }while(out!==prev);
+ return out.replace(/(<(?:\/?(?:b|strong|i|em|u|p|div|span|ul|ol|li)|br)>)|</gi,(_,safe)=>safe||'&lt;');
+}
 export function validSave(payload){
  const number=n=>Number.isSafeInteger(n)&&n>=0;
  const duration=n=>Number.isInteger(n)&&n>=1&&n<=999;

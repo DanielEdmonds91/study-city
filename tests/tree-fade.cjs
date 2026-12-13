@@ -1,6 +1,6 @@
 // Exercise the actual canvas renderer without browser automation.
 const assert=require('node:assert/strict');const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-const {createCanvas,loadImage}=require(require.resolve('@napi-rs/canvas',{paths:[process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES]}));
+const {createCanvas, loadImage} = require('./helpers/canvas.cjs');
 const root=path.resolve(__dirname,'..'),html=require('./helpers/source.cjs').citySource();
 const source=require('./helpers/source.cjs').cityParts(true).source;
 const completion=require('./helpers/source.cjs').cityParts().completion;
@@ -11,7 +11,7 @@ let now=0,frame=null;const motion={matches:false};function advance(ms){now+=ms;c
 const ctx={performance:{now:()=>now},requestAnimationFrame:cb=>{frame=cb;return 1},embedded:true,$:node,clearTimeout(){},window:{innerWidth:1000,devicePixelRatio:1,matchMedia:()=>motion},document:{createElement:()=>createCanvas(1,1),querySelectorAll(){return []},documentElement:{classList:{contains(){return false}}}}};
 vm.runInNewContext(fs.readFileSync(path.join(root,'public/city-map.js'),'utf8')+'\n'+fs.readFileSync(path.join(root,'public/city-rules.js'),'utf8')+'\n'+fs.readFileSync(path.join(root,'public/building-assets.js'),'utf8')+'\n'+source+'\n'+completion+'\nrender=()=>{draw()};toast=()=>{};'+game+';window.game=game;window.art=artwork;window.draw=draw;window.hit=hit;window.project=project;window.obscures=obscuresPlot;window.assetBox=assetBox;window.forestBox=forestBox;window.forestMask=forestHitMask;window.treeDraws=[];window.fades=buildingFades;window.drawn=[];const originalSprite=sprite;sprite=(key,...args)=>{window.drawn.push(key);if(key.startsWith("forest-plot-"))window.treeDraws.push({key,args,alpha:ctx.globalAlpha});originalSprite(key,...args)};setup();',ctx);
 (async()=>{
-const dir=process.env.STUDY_CITY_QA_OUTPUT||'/workspace/scratch/a0421f51f340/tree-fade-qa';fs.mkdirSync(dir,{recursive:true});
+const dir=process.env.STUDY_CITY_QA_OUTPUT||path.join(require('node:os').tmpdir(),'study-city-tree-fade-qa');fs.mkdirSync(dir,{recursive:true});
 for(const [key,file]of [...Object.keys(ctx.CITY_ASSETS).map(k=>[k,`buildings/${k}.svg`]),...['road','tile','land','depth-left','depth-right','water-depth-left','water-depth-right'].map(k=>[k,k+'.svg']),...[1,2,3,4].map(k=>['forest-plot-'+k,'forest-plot-'+k+'.svg'])]){const img=await loadImage(path.join(root,'public/assets',file));const m=createCanvas(img.width,img.height),c=m.getContext('2d');c.drawImage(img,0,0);const raster=await loadImage(m.toBuffer('image/png'));raster.hitMask=c.getImageData(0,0,img.width,img.height);ctx.window.art[key]=raster;}
 const g=ctx.window.game;
 g.reset();const s=g.exportState();s.bricks=500;

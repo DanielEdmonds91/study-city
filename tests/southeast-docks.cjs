@@ -4,7 +4,7 @@ const harness=fs.readFileSync(path.join(root,'tests/waterfront-character.cjs'),'
 // Reuse the actual native renderer harness, then exercise direction and both footprints.
 const prefix=harness.slice(harness.indexOf("const {createCanvas"),harness.indexOf('const arts=[];'));
 const test=`
-const dir='/workspace/scratch/fd3f7473c185/southeast-docks-qa';fs.mkdirSync(dir,{recursive:true});
+const dir=process.env.STUDY_CITY_QA_OUTPUT||path.join(require('node:os').tmpdir(),'study-city-southeast-docks-qa');fs.mkdirSync(dir,{recursive:true});
 const overlap=(s,t)=>s.u<t.u+t.w&&t.u<s.u+s.w&&s.v<t.v+t.d&&t.v<s.v+s.d;
 const variants=[];for(const type of ['Commercial','Industrial'])for(const variant of type==='Commercial'?[2]:[0,1,2,3])for(const level of [1,2,3])for(const orientation of level===2?['horizontal','vertical']:['horizontal']){
  const key='water-'+type.toLowerCase()+'-'+level+'-v'+variant,a=artContext.render('Water',type,variant,level,colors,orientation),metadata=orientation==='vertical'?ctx.CITY_ASSETS[key].vertical:ctx.CITY_ASSETS[key];variants.push(a);assert.equal(a.issues.length,0);assert.equal(a.facing,'southeast');assert.equal(JSON.stringify(a.anchor),JSON.stringify(metadata.anchor));assert.equal(fs.readFileSync(path.join(root,'public/assets/buildings',(metadata.key||key)+'.svg'),'utf8'),a.svg);assert.equal(a.footprint.u,orientation==='vertical'||level===1?44:88);assert.equal(a.footprint.v,orientation==='vertical'||level===3?88:44);

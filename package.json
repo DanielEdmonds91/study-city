@@ -8,6 +8,7 @@
     "test": "node tests/run.cjs"
   },
   "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1",
     "drizzle-kit": "0.31.4",
     "drizzle-orm": "0.44.5"
   }

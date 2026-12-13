@@ -1,6 +1,6 @@
 // Lock the approved C paths and native layout attributes independently of scratch files.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const {createCanvas,loadImage}=require(require.resolve('@napi-rs/canvas',{paths:[process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES]}));
+const {createCanvas, loadImage} = require('./helpers/canvas.cjs');
 const root=path.resolve(__dirname,'..');
 const selected=require('./fixtures/selected-duotone-static.json');
 const attribute=(header,name)=>header.match(new RegExp(`\\b${name}="([^"]+)"`))?.[1]??null;

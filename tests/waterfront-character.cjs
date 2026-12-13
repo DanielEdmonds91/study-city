@@ -1,7 +1,7 @@
 // Exercise the actual canvas renderer without browser automation.
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-const {createCanvas,loadImage}=require(require.resolve('@napi-rs/canvas',{paths:[process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES]}));
+const {createCanvas, loadImage} = require('./helpers/canvas.cjs');
 const root=path.resolve(__dirname,'..'),html=require('./helpers/source.cjs').citySource();
 const source=require('./helpers/source.cjs').cityParts(false).source;
 const completion=require('./helpers/source.cjs').cityParts().completion;
@@ -32,7 +32,7 @@ for(const type of ['Commercial','Industrial'])for(let variant=0;variant<4;varian
  }
 }
 (async()=>{
-const dir=process.env.STUDY_CITY_WATERFRONT_QA_OUTPUT||'/workspace/scratch/fd3f7473c185/waterfront-character-qa';fs.mkdirSync(dir,{recursive:true});
+const dir=process.env.STUDY_CITY_WATERFRONT_QA_OUTPUT||process.env.STUDY_CITY_QA_OUTPUT||path.join(require('node:os').tmpdir(),'study-city-waterfront-character-qa');fs.mkdirSync(dir,{recursive:true});
 for(const type of ['Commercial','Industrial']){const sheet=createCanvas(1140,2300),paint=sheet.getContext('2d');paint.fillStyle='#f2f7f9';paint.fillRect(0,0,1140,2300);for(const a of arts.filter(a=>a.category===type)){const x=(a.level-1)*380,y=a.variant*575;paint.fillStyle='#33434d';paint.font='22px sans-serif';paint.fillText(a.name+' · Level '+a.level,x+12,y+40);paint.drawImage(await loadImage(Buffer.from(a.svg)),x+(380-a.width*2)/2,y+65,a.width*2,a.height*2);}fs.writeFileSync(path.join(dir,type.toLowerCase()+'.png'),sheet.toBuffer('image/png'));}
 for(const [key,a]of Object.entries(ctx.CITY_ASSETS).filter(([k])=>k.startsWith('water-')).flatMap(([k,a])=>a.vertical?[[k,a],[a.vertical.key,a.vertical]]:[[k,a]]))for(const k of [key,a.bodyKey])ctx.window.art[k]=await loadImage(path.join(root,'public/assets/buildings',k+'.svg'));
 for(const k of ['land','depth-left','depth-right','water-depth-left','water-depth-right'])ctx.window.art[k]=await loadImage(path.join(root,'public/assets',k+'.svg'));

@@ -1,6 +1,6 @@
 // Exercise the actual canvas renderer without browser automation.
 const assert=require('node:assert/strict');const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-const {createCanvas,loadImage}=require(require.resolve('@napi-rs/canvas',{paths:[process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES]}));
+const {createCanvas, loadImage} = require('./helpers/canvas.cjs');
 const root=path.resolve(__dirname,'..'),html=require('./helpers/source.cjs').citySource();
 const source=require('./helpers/source.cjs').cityParts(true).source;
 const completion=require('./helpers/source.cjs').cityParts().completion;
@@ -15,7 +15,7 @@ for(const [key,file]of [...Object.keys(ctx.CITY_ASSETS).map(k=>[k,`buildings/${k
 
 
 
-const g=ctx.window.game,dir='/workspace/scratch/a0421f51f340/fixed-map-site-qa';fs.mkdirSync(dir,{recursive:true});
+const g=ctx.window.game,dir=process.env.STUDY_CITY_QA_OUTPUT||path.join(require('node:os').tmpdir(),'study-city-fixed-map-site-qa');fs.mkdirSync(dir,{recursive:true});
 const save=name=>fs.writeFileSync(path.join(dir,name+'.png'),canvas.toBuffer('image/png'));
 g.reset();g.setBalance(80);save('01-new-map');
 g.act('build',527,'residential');g.act('buy',528);g.chooseTerrain('road',528);g.completeStudyBlock();g.setBalance(500);

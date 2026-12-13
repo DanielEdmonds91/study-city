@@ -1,6 +1,6 @@
 // Exercise the actual canvas renderer without browser automation.
 const assert=require('node:assert/strict');const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-const {createCanvas,loadImage}=require(require.resolve('@napi-rs/canvas',{paths:[process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES]}));
+const {createCanvas, loadImage} = require('./helpers/canvas.cjs');
 const root=path.resolve(__dirname,'..'),html=require('./helpers/source.cjs').citySource();
 const source=require('./helpers/source.cjs').cityParts(true).source;
 const completion=require('./helpers/source.cjs').cityParts().completion;
@@ -15,7 +15,7 @@ for(const [key,file]of [...Object.keys(ctx.CITY_ASSETS).map(k=>[k,`buildings/${k
 
 
 
-const g=ctx.window.game,dir=process.env.STUDY_CITY_QA_OUTPUT||'/workspace/scratch/a0421f51f340/map-reveal-qa';fs.mkdirSync(dir,{recursive:true});
+const g=ctx.window.game,dir=process.env.STUDY_CITY_QA_OUTPUT||path.join(require('node:os').tmpdir(),'study-city-map-reveal-qa');fs.mkdirSync(dir,{recursive:true});
 const save=name=>fs.writeFileSync(path.join(dir,name+'.png'),canvas.toBuffer('image/png'));
 g.reset();g.setBalance(80);ctx.window.drawn=[];ctx.window.draw();
 assert.equal(g.exportState().cells.filter(c=>c.owned).length,1);
@@ -34,7 +34,7 @@ for(const i of [529,530,526,525,524,523,522])g.act('buy',i);g.select(527);ctx.wi
 let state=g.exportState();state.cells.forEach((cell,i)=>{cell.owned=true;cell.terrain=ctx.StudyCityMap.terrain(i);cell.building=null;cell.pending=null});g.restoreState(state);ctx.window.draw();save('03-full-landscape');
 g.reset();g.setBalance(105);g.prepareStarterPurchase();size.width=328;size.height=512;const starterState=JSON.stringify(g.exportState());g.setTutorialLayout(true,true);ctx.window.drawn=[];ctx.window.draw();save('04-tutorial-unclaimed');
 assert.equal(ctx.window.drawn.filter(k=>k==='land').length,1,'only the unrevealed starter plus appears');assert(!ctx.window.drawn.some(k=>k.startsWith('depth-')),'unclaimed starter has no slab sides');assert(grassPixel(527)[3]<=3,'starter uses only the nearly transparent purchase marker before claiming');assert.equal(JSON.stringify(g.exportState()),starterState,'unrevealed presentation preserves unowned starter and save data');
-g.act('buy',527);g.clearSelection();g.setTutorialLayout(true,false);ctx.window.drawn=[];ctx.window.draw();save('05-tutorial-claimed');assert.deepEqual(grassPixel(527),[183,204,165,255],'claim reveals starter grass');assert.equal(ctx.window.drawn.filter(k=>k==='land').length,4,'neighbouring plus markers appear after claiming');assert.equal(g.snapshot().bricks,80,'starter purchase spends 25 of the 105 starting bricks');
+g.act('buy',527);g.clearSelection();g.setTutorialLayout(true,false);ctx.window.drawn=[];ctx.window.draw();save('05-tutorial-claimed');assert.deepEqual(grassPixel(527),[183,204,165,255],'claim reveals starter grass');assert.equal(ctx.window.drawn.filter(k=>k==='land').length,4,'neighbouring plus markers appear after claiming');assert.equal(g.snapshot().bricks,85,'starter purchase spends 20 of the 105 starting bricks');
 g.setTutorialLayout(false,true);assert.deepEqual(grassPixel(527),[183,204,165,255],'completed tutorial cannot hide existing terrain');
 console.log('PASS: owned blocks and adjacent markers only; hidden cells render transparent and cannot be clicked; buying reveals preset terrain and advances frontier; full 1024-cell map and fixed tutorial retained.');
 })();

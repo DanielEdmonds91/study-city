@@ -1,6 +1,6 @@
 // Exercise the actual canvas renderer without browser automation.
 const assert=require('node:assert/strict');const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-const {createCanvas,loadImage}=require(require.resolve('@napi-rs/canvas',{paths:[process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES]}));
+const {createCanvas, loadImage} = require('./helpers/canvas.cjs');
 const root=path.resolve(__dirname,'..'),html=require('./helpers/source.cjs').citySource();
 const source=require('./helpers/source.cjs').cityParts(true).source;
 const completion=require('./helpers/source.cjs').cityParts().completion;
@@ -27,11 +27,11 @@ assert(Math.abs(g.getCamera().scale-before.scale*Math.exp(.24))<1e-10,'every whe
 const projected=ctx.window.project(15,15);assert(Math.abs(projected.x-anchor.x)<1e-8&&Math.abs(projected.y-anchor.y)<1e-8,'cursor anchor remains stable after batching');assert.equal(ctx.window.hit(anchor.x,anchor.y),495);
 assert.equal(cacheBuilds,cacheBefore,'zoom frame reuses cached artwork');assert.equal(JSON.stringify(g.exportState()),initial,'zoom leaves saved game unchanged');fs.writeFileSync(path.join(dir,'02-after-scroll-burst.png'),canvas.toBuffer('image/png'));
 const highRise=[...ctx.window.cache.values()].find(v=>v.source===ctx.window.art['grass-residential-3-v0']);assert(highRise&&highRise.canvas.width===450&&highRise.canvas.height===640,'high-rise cache preserves detail at maximum zoom');
-ctx.window.drawCount=0;events.pointermove({clientX:anchor.x,clientY:anchor.y});advance();assert.equal(ctx.window.drawCount,1);assert.equal(frames.size,1,'fade shares the frame scheduler');
+const fadeAnchor=ctx.window.project(16,14);ctx.window.drawCount=0;events.pointermove({clientX:fadeAnchor.x,clientY:fadeAnchor.y});advance();assert.equal(ctx.window.drawCount,1);assert.equal(frames.size,1,'fade shares the frame scheduler');
 for(let i=0;i<120;i++)events.wheel({clientX:anchor.x,clientY:anchor.y,deltaX:0,deltaY:1,deltaMode:0,preventDefault(){}});
 assert.equal(frames.size,1,'scroll and active fade use the same pending frame');const pre=ctx.window.drawCount;advance();assert.equal(ctx.window.drawCount,pre+1);
 advance(220);advance(220);assert.equal(frames.size,0,'fade stops scheduling once restored');
-ctx.window.drawCount=0;events.wheel({clientX:anchor.x,clientY:anchor.y,deltaX:0,deltaY:-2,deltaMode:0,preventDefault(){}});assert.equal(frames.size,1);events.click({clientX:anchor.x,clientY:anchor.y});assert.equal(g.snapshot().selectedPlot,495,'click flushes pending camera movement before selecting');advance(220);advance(220);
+ctx.window.drawCount=0;events.wheel({clientX:fadeAnchor.x,clientY:fadeAnchor.y,deltaX:0,deltaY:-2,deltaMode:0,preventDefault(){}});assert.equal(frames.size,1);events.click({clientX:fadeAnchor.x,clientY:fadeAnchor.y});assert.equal(g.snapshot().selectedPlot,526,'click flushes pending camera movement before selecting');advance(220);advance(220);
 events.pointerleave();g.select(527);advance(220);advance(220);const previous=ctx.window.art['grass-residential-3-v0'];const fresh=await loadImage(previous.src||path.join(root,'public/assets/buildings/grass-residential-3-v0.svg'));fresh.hitMask=previous.hitMask;ctx.window.art['grass-residential-3-v0']=fresh;const builds=cacheBuilds;ctx.window.draw();assert.equal(cacheBuilds,builds+1,'replaced artwork invalidates its raster cache');
 console.log('PASS: 120 wheel events → 1 redraw; all zoom deltas retained; cursor anchor and click targets correct; artwork cache reused; crisp maximum-zoom cache; fades share scheduler; image replacement invalidates cache.');
 })();

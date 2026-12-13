@@ -3,7 +3,7 @@ const root=path.resolve(__dirname,'..'),html=require('./helpers/source.cjs').cit
 const source=require('./helpers/source.cjs').cityParts(false).source;
 const completion=require('./helpers/source.cjs').cityParts().completion;
 const game=require('./helpers/source.cjs').cityParts().game;
-const node={style:{},classList:{remove(){}},getContext:()=>({})};const ctx={embedded:true,$:()=>node,clearTimeout(){},window:{}};
+const node={style:{},classList:{remove(){}},getContext:()=>({})};const ctx={embedded:true,$:()=>node,clearTimeout(){},window:{},document:{documentElement:{classList:{contains:()=>false}}}};
 const rules=fs.readFileSync(path.join(root,'public/city-map.js'),'utf8')+'\n'+fs.readFileSync(path.join(root,'public/city-rules.js'),'utf8'),assets=fs.readFileSync(path.join(root,'public/building-assets.js'),'utf8');
 vm.runInNewContext(rules+'\n'+assets+'\n'+source+'\n'+completion+'\nrender=()=>{};draw=()=>{};toast=()=>{};'+game+';window.game=game;window.rect=assetBox;setup();',ctx);const g=ctx.window.game;
 function seed(terrain='grass'){g.reset();const saved=g.exportState();saved.bricks=5000;saved.maxLevel=3;for(const c of saved.cells){c.owned=true;c.terrain=terrain;}saved.cells[526].terrain='road';assert(g.restoreState(saved));}

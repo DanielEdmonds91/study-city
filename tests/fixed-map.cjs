@@ -11,7 +11,7 @@ const payload=()=>({game:JSON.parse(JSON.stringify(g.exportState())),settings:{w
 let s=g.exportState();assert.equal(s.cells.length,1024);assert.equal(s.cells.filter(c=>c.owned).length,1);assert.equal(s.cells[527].terrain,'grass');assert(!s.cells.some(c=>c.building||c.pending));
 const counts=s.cells.reduce((a,c)=>(a[c.terrain]=(a[c.terrain]||0)+1,a),{});assert.equal(JSON.stringify(counts),JSON.stringify({forest:363,grass:362,water:299}));assert(validSave(payload()));
 g.setBalance(1000);g.select(528);ctx.window.details();assert.match(nodes.details.innerHTML,/Buy plot/);assert(!nodes.details.innerHTML.includes('Choose grass'));
-g.act('buy',528,'water');assert.equal(g.snapshot().bricks,975);assert.equal(g.snapshot().plots[528].terrain,'grass','purchase reveals preset terrain even when old caller supplies another type');assert.equal(g.snapshot().selectedPlot,528,'purchase opens the revealed plot');
+g.act('buy',528,'water');assert.equal(g.snapshot().bricks,980);assert.equal(g.snapshot().plots[528].terrain,'grass','purchase reveals preset terrain even when old caller supplies another type');assert.equal(g.snapshot().selectedPlot,528,'purchase opens the revealed plot');
 ctx.window.details();assert.equal(nodes.details.innerHTML,'');assert(nodes.details.hidden,'empty plot has no terrain info card');assert(!nodes.details.innerHTML.includes('Change terrain'));
 assert.throws(()=>g.chooseTerrain('forest',528),/preset/);assert.throws(()=>g.act('buy',759),/connected/);
 for(const i of [529,530,531,532,533,526,525,524,523,522,521,520,519,518,517,516])g.act('buy',i);assert.equal(g.snapshot().plots[533].terrain,'water');assert.equal(g.snapshot().plots[516].terrain,'forest');

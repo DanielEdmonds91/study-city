@@ -1,7 +1,7 @@
 // Exercise the actual canvas renderer without browser automation.
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-const {createCanvas,loadImage}=require(require.resolve('@napi-rs/canvas',{paths:[process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES]}));
+const {createCanvas, loadImage} = require('./helpers/canvas.cjs');
 const root=path.resolve(__dirname,'..'),html=require('./helpers/source.cjs').citySource();
 const source=require('./helpers/source.cjs').cityParts(false).source;
 const completion=require('./helpers/source.cjs').cityParts().completion;
@@ -25,7 +25,7 @@ for(const variant of [2,3])for(const level of [1,2,3]){
  assert.equal(fs.readFileSync(path.join(root,'public/assets/buildings',key+'.svg'),'utf8'),art.svg,'site and editable Figma geometry share the generator');
 }
 (async()=>{
-const dir=process.env.STUDY_CITY_CARGO_QA_OUTPUT||'/workspace/scratch/fd3f7473c185/cargo-docks-qa';fs.mkdirSync(dir,{recursive:true});
+const dir=process.env.STUDY_CITY_CARGO_QA_OUTPUT||process.env.STUDY_CITY_QA_OUTPUT||path.join(require('node:os').tmpdir(),'study-city-cargo-docks-qa');fs.mkdirSync(dir,{recursive:true});
 for(const [key,a]of Object.entries(ctx.CITY_ASSETS).filter(([k])=>k.startsWith('water-')).flatMap(([k,a])=>a.vertical?[[k,a],[a.vertical.key,a.vertical]]:[[k,a]]))for(const k of [key,a.bodyKey])ctx.window.art[k]=await loadImage(path.join(root,'public/assets/buildings',k+'.svg'));
 for(const k of ['land','depth-left','depth-right','water-depth-left','water-depth-right'])ctx.window.art[k]=await loadImage(path.join(root,'public/assets',k+'.svg'));
 const g=ctx.window.game;

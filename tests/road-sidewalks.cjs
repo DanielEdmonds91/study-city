@@ -1,7 +1,7 @@
 // Exercise the actual canvas renderer without browser automation.
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-const {createCanvas,loadImage}=require(require.resolve('@napi-rs/canvas',{paths:[process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES]}));
+const {createCanvas, loadImage} = require('./helpers/canvas.cjs');
 const root=path.resolve(__dirname,'..'),html=require('./helpers/source.cjs').citySource();
 const source=require('./helpers/source.cjs').cityParts(false).source;
 const completion=require('./helpers/source.cjs').cityParts().completion;
@@ -11,7 +11,7 @@ const nodes={map:canvas};function node(id){return nodes[id]??=( {hidden:true,sty
 const ctx={performance:{now:()=>0},requestAnimationFrame:()=>1,cancelAnimationFrame(){},embedded:true,$:node,clearTimeout(){},window:{innerWidth:1000,devicePixelRatio:1},document:{documentElement:{classList:{contains(){return false}}}}};
 vm.runInNewContext(fs.readFileSync(path.join(root,'public/city-map.js'),'utf8')+'\n'+fs.readFileSync(path.join(root,'public/city-rules.js'),'utf8')+'\n'+fs.readFileSync(path.join(root,'public/building-assets.js'),'utf8')+'\n'+source+'\n'+completion+'\nrender=()=>{draw()};toast=()=>{};'+game+';window.game=game;window.art=artwork;window.draw=draw;window.corner=roadCornerMarkings;window.markings=roadMarkings;window.surface=roadSurface;setup();',ctx);
 (async()=>{
-const dir=process.env.STUDY_CITY_SIDEWALK_QA_OUTPUT||'/workspace/scratch/fd3f7473c185/road-sidewalks-qa';fs.mkdirSync(dir,{recursive:true});
+const dir=process.env.STUDY_CITY_SIDEWALK_QA_OUTPUT||process.env.STUDY_CITY_QA_OUTPUT||path.join(require('node:os').tmpdir(),'study-city-road-sidewalks-qa');fs.mkdirSync(dir,{recursive:true});
 for(const k of ['land','depth-left','depth-right','water-depth-left','water-depth-right'])ctx.window.art[k]=await loadImage(path.join(root,'public/assets',k+'.svg'));
 const g=ctx.window.game,rules=ctx.StudyCityRules,index=(r,c)=>r*32+c;
 function fixture(roads,water=false){g.reset();const s=g.exportState();s.bricks=5000;s.maxLevel=3;for(let r=13;r<=21;r++)for(let c=13;c<=21;c++){s.cells[index(r,c)].owned=true;s.cells[index(r,c)].terrain=water?'water':'grass';}for(const [r,c]of roads){s.cells[index(r,c)].owned=true;s.cells[index(r,c)].terrain='road';}assert(g.restoreState(s));return s;}

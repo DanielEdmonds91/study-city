@@ -10,6 +10,48 @@ globalThis.StudyCityControllers.isSessionStudyWebsite = s => {
   const host = StudyCityControllers.studyWebsiteHost(s);
   return !!host && s.counted.has(host);
 };
+globalThis.StudyCityControllers.sanitizeNotes = function (html) {
+  if (html == null) return null;
+  const text = String(html);
+  const allowedTags = new Set(['b', 'strong', 'i', 'em', 'u', 'br', 'p', 'div', 'span', 'ul', 'ol', 'li']);
+  const dropSubtree = new Set(['script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'template', 'noscript', 'head', 'meta', 'link']);
+  if (typeof globalThis.DOMParser === 'function') {
+    const parsed = new globalThis.DOMParser().parseFromString(text, 'text/html');
+    const serialize = node => {
+      if (node.nodeType === 3) return node.nodeValue.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      if (node.nodeType !== 1) return '';
+      const tag = node.tagName.toLowerCase();
+      if (dropSubtree.has(tag)) return '';
+      if (tag === 'br') return '<br>';
+      const inner = [...node.childNodes].map(serialize).join('');
+      return allowedTags.has(tag) ? `<${tag}>${inner}</${tag}>` : inner;
+    };
+    return [...(parsed.body?.childNodes || [])].map(serialize).join('');
+  }
+  const dropPattern = /<\s*(script|style|iframe|object|embed|svg|math|template|noscript|head|meta|link)(?=[\s/>])[^>]*>[\s\S]*?(?:<\s*\/\s*\1\s*>|$)/gi;
+  const tagPattern = /<((?:"[^"]*"|'[^']*'|[^>"'])*)>/g;
+  let out = text;
+  let prev;
+  do {
+    prev = out;
+    out = out.replace(/<!--[\s\S]*?-->/g, '');
+    let dropped;
+    do {
+      dropped = out;
+      out = out.replace(dropPattern, '');
+    } while (out !== dropped);
+    out = out.replace(tagPattern, (_, inner) => {
+      const match = /^\s*(\/?)\s*([a-zA-Z0-9-]+)(?=[\s/]|$)/.exec(inner);
+      if (!match) return '';
+      const slash = match[1];
+      const tag = match[2].toLowerCase();
+      if (!allowedTags.has(tag)) return '';
+      if (tag === 'br') return slash ? '' : '<br>';
+      return `<${slash}${tag}>`;
+    });
+  } while (out !== prev);
+  return out.replace(/(<(?:\/?(?:b|strong|i|em|u|p|div|span|ul|ol|li)|br)>)|</gi, (_, safe) => safe || '&lt;');
+};
 globalThis.StudyCityControllers.appState = function () {
   const screenKeys = {
     Onboarding: 'screen-4104-11351',

@@ -4,9 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const crypto = require('node:crypto');
-const {createCanvas, loadImage} = require(require.resolve('@napi-rs/canvas', {
-  paths: [process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES]
-}));
+const {createCanvas, loadImage} = require('./helpers/canvas.cjs');
 const root = path.resolve(__dirname, '..');
 const read = name => fs.readFileSync(path.join(root, 'public', name), 'utf8');
 const {source, completion, game} = require('./helpers/source.cjs').cityParts();
@@ -103,7 +101,7 @@ vm.runInNewContext(read('city-map.js') + '\n' + read('city-rules.js') + '\n' +
   const output = process.env.STUDY_CITY_QA_OUTPUT || '/tmp/study-city-construction-qa';
   fs.mkdirSync(output, {recursive: true});
   function fixture(terrain, building = null, pending = null) {
-    g.reset();const s = g.exportState();s.bricks = 5000;s.maxLevel = 3;
+    g.reset();const s = g.exportState();s.bricks = 5000;s.maxLevel = 3;s.planHintSeen = true;s.roadHintSeen = true;
     for (let r = 14; r <= 19; r++) for (let c = 14; c <= 20; c++) {
       Object.assign(s.cells[r * 32 + c], {owned: true, terrain});
     }

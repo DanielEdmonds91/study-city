@@ -43,7 +43,7 @@
   scale();
   function captureNotes() {
     const doc = one('Document page');
-    if (doc) s.notes = doc.innerHTML;
+    if (doc) s.notes = StudyCityControllers.sanitizeNotes ? StudyCityControllers.sanitizeNotes(doc.innerHTML) : doc.innerHTML;
   }
   function route(state, open = true) {
     captureNotes();

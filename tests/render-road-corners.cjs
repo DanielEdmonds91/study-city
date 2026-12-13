@@ -1,7 +1,7 @@
 // Exercise the actual canvas renderer without browser automation.
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-const {createCanvas,loadImage}=require(require.resolve('@napi-rs/canvas',{paths:[process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES]}));
+const {createCanvas, loadImage} = require('./helpers/canvas.cjs');
 const root=path.resolve(__dirname,'..'),html=require('./helpers/source.cjs').citySource();
 const source=require('./helpers/source.cjs').cityParts(false).source;
 const completion=require('./helpers/source.cjs').cityParts().completion;
@@ -11,7 +11,7 @@ const nodes={map:canvas};function node(id){return nodes[id]??=( {hidden:true,sty
 const ctx={performance:{now:()=>0},requestAnimationFrame:()=>1,cancelAnimationFrame(){},embedded:true,$:node,clearTimeout(){},window:{innerWidth:1000,devicePixelRatio:1},document:{documentElement:{classList:{contains(){return false}}}}};
 vm.runInNewContext(fs.readFileSync(path.join(root,'public/city-map.js'),'utf8')+'\n'+fs.readFileSync(path.join(root,'public/city-rules.js'),'utf8')+'\n'+fs.readFileSync(path.join(root,'public/building-assets.js'),'utf8')+'\n'+source+'\n'+completion+'\nrender=()=>{draw()};toast=()=>{};'+game+';window.game=game;window.art=artwork;window.draw=draw;window.corner=roadCornerMarkings;window.markings=roadMarkings;window.surface=roadSurface;setup();',ctx);
 (async()=>{
-const dir=process.env.STUDY_CITY_ROAD_QA_OUTPUT||'/workspace/scratch/fd3f7473c185/road-corners-qa';fs.mkdirSync(dir,{recursive:true});
+const dir=process.env.STUDY_CITY_ROAD_QA_OUTPUT||process.env.STUDY_CITY_QA_OUTPUT||path.join(require('node:os').tmpdir(),'study-city-road-corners-qa');fs.mkdirSync(dir,{recursive:true});
 for(const k of ['land','depth-left','depth-right'])ctx.window.art[k]=await loadImage(path.join(root,'public/assets',k+'.svg'));
 const g=ctx.window.game,paint=canvas.getContext('2d'),curves=[],paths=[],originalCurve=paint.bezierCurveTo.bind(paint),originalMove=paint.moveTo.bind(paint),originalLine=paint.lineTo.bind(paint),originalStroke=paint.stroke.bind(paint);let current=[];
 paint.moveTo=(...p)=>{current=[p];originalMove(...p)};paint.lineTo=(...p)=>{current.push(p);originalLine(...p)};

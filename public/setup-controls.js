@@ -23,12 +23,13 @@ globalThis.StudyCityControllers.setupControls = function ({
   function setupInputs() {
     const doc = one('Document page');
     if (doc) {
-      if (s.notes !== null) doc.innerHTML = s.notes;
+      const clean = html => StudyCityControllers.sanitizeNotes ? StudyCityControllers.sanitizeNotes(html) : html;
+      if (s.notes !== null) doc.innerHTML = clean(s.notes);
       doc.contentEditable = 'true';
       doc.setAttribute('aria-label', 'Study notes document');
       doc.spellcheck = true;
       doc.addEventListener('input', () => {
-        s.notes = doc.innerHTML;
+        s.notes = clean(doc.innerHTML);
         scheduleSave();
       });
     }

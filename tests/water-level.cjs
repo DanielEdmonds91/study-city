@@ -1,6 +1,6 @@
 // Exercise the actual canvas renderer without browser automation.
 const assert=require('node:assert/strict');const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-const {createCanvas,loadImage}=require(require.resolve('@napi-rs/canvas',{paths:[process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES]}));
+const {createCanvas, loadImage} = require('./helpers/canvas.cjs');
 const root=path.resolve(__dirname,'..'),html=require('./helpers/source.cjs').citySource();
 const source=require('./helpers/source.cjs').cityParts(true).source;
 const completion=require('./helpers/source.cjs').cityParts().completion;
@@ -17,9 +17,9 @@ for(const [key,file]of [...Object.entries(ctx.CITY_ASSETS).flatMap(([k,a])=>[[k,
 
 
 
-const g=ctx.window.game,dir=process.env.STUDY_CITY_WATER_QA_OUTPUT||'/workspace/scratch/a0421f51f340/lower-water-qa';fs.mkdirSync(dir,{recursive:true});
+const g=ctx.window.game,dir=process.env.STUDY_CITY_WATER_QA_OUTPUT||process.env.STUDY_CITY_QA_OUTPUT||path.join(require('node:os').tmpdir(),'study-city-lower-water-qa');fs.mkdirSync(dir,{recursive:true});
 const save=name=>{const out=createCanvas(canvas.width,canvas.height),c=out.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,out.width,out.height);c.drawImage(canvas,0,0);fs.writeFileSync(path.join(dir,name+'.png'),out.toBuffer('image/png'));};
-function fixture(){g.reset();const s=g.exportState();s.bricks=500;s.maxLevel=3;for(let r=14;r<=18;r++)for(let c=14;c<=19;c++){const t=s.cells[r*32+c];t.owned=true;t.terrain=r>=16&&c>=15?'water':'grass';}for(const i of [495,496,497,498])s.cells[i].terrain='road';s.cells[527].building={type:'residential',variant:0,level:1,plots:[527],paidBricks:55};assert(g.restoreState(s));advance(220);return g.exportState();}
+function fixture(){g.reset();const s=g.exportState();s.bricks=500;s.maxLevel=3;s.planHintSeen=true;s.roadHintSeen=true;for(let r=14;r<=18;r++)for(let c=14;c<=19;c++){const t=s.cells[r*32+c];t.owned=true;t.terrain=r>=16&&c>=15?'water':'grass';}for(const i of [495,496,497,498])s.cells[i].terrain='road';s.cells[527].building={type:'residential',variant:0,level:1,plots:[527],paidBricks:55};assert(g.restoreState(s));advance(220);return g.exportState();}
 const before=fixture(),original=JSON.stringify(before),water=before.cells[528],land=before.cells[526];
 assert.equal(ctx.window.surfaceDrop(water),13,'waterline matches existing pier artwork');assert.equal(ctx.window.surfaceDrop(land),0);assert.equal(ctx.window.surfaceDrop({...water,owned:false}),0,'hidden terrain does not reveal elevation');
 assert.equal(ctx.window.position(water).y,(water.r+water.c)*22+13);
@@ -29,7 +29,7 @@ const point=ctx.window.project(16,16);assert.equal(ctx.window.hit(point.x,point.
 assert.equal(JSON.stringify(g.exportState()),original,'lowering changes only rendering');save('01-lowered-shoreline');
 g.zoomMap(2,point.x,point.y);advance();const zoomed=ctx.window.project(16,16);assert(Math.abs(zoomed.x-point.x)<1e-5);assert(Math.abs(zoomed.y-point.y)<1e-5);assert.equal(ctx.window.hit(zoomed.x,zoomed.y),528);save('02-shoreline-detail');
 // Plot outlines and project bounds use the lowered surface rather than the pier deck.
-g.select(528);const bounds=g.getPlotBounds(528);assert.equal(bounds.top,zoomed.y-28*g.getCamera().scale);assert.equal(g.snapshot().selectedPlot,528);assert(!html.includes('id="radialMenu"'),'selecting a water plot uses the toolbar');g.cancelUpgrade();g.select(527);g.startUpgrade(527);events.keydown({key:'ArrowRight',preventDefault(){}});advance();assert(ctx.window.drawn.includes('water-residential-2-v0'));save('03-water-upgrade-preview');g.cancelUpgrade();assert.equal(JSON.stringify(g.exportState()),original);
+g.select(528);const bounds=g.getPlotBounds(528);assert.equal(bounds.top,zoomed.y-28*g.getCamera().scale);assert.equal(g.snapshot().selectedPlot,528);assert(!html.includes('id="radialMenu"'),'selecting a water plot uses the toolbar');g.cancelUpgrade();g.select(527);g.startUpgrade(527);advance();assert(ctx.window.drawn.includes('construction/water-residential-2-v0'));save('03-water-upgrade-preview');g.act('cancel',527);assert.equal(JSON.stringify(g.exportState()),original);
 // A road laid over preset water remains a raised connection; removing it reveals water again.
 let s=g.exportState();const bridge=s.cells.findIndex((c,i)=>ctx.StudyCityMap.terrain(i)==='water'&&!c.building&&!c.pending);s.cells[bridge].owned=true;s.cells[bridge].terrain='water';assert(g.restoreState(s));g.chooseTerrain('road',bridge);assert.equal(ctx.window.surfaceDrop(g.exportState().cells[bridge]),0);g.chooseTerrain('water',bridge);assert.equal(ctx.window.surfaceDrop(g.exportState().cells[bridge]),13);
 // All nine water assets keep their deck origin and footprint size, including vertical mirroring.

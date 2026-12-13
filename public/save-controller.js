@@ -17,11 +17,48 @@ globalThis.StudyCityControllers.saveController = function ({
   renderBricksGuide,
   resetClock
 }) {
+  const localSaveKey = 'study-city-save-v1';
+  const sessionKey = 'study-city-session-v1';
   let saveLoaded = false,
     saveTimer,
     saveInFlight = false,
     saveAgain = false,
-    resetting = false;
+    resetting = false,
+    useLocal = false;
+  function storage() {
+    try {
+      return globalThis.localStorage || null;
+    } catch {
+      return null;
+    }
+  }
+  function getSessionId() {
+    const store = storage();
+    if (!store) return null;
+    try {
+      let id = store.getItem(sessionKey);
+      if (typeof id === 'string' && /^[a-zA-Z0-9_-]{16,64}$/.test(id)) return id;
+      if (globalThis.crypto?.randomUUID) id = globalThis.crypto.randomUUID();
+      else if (globalThis.crypto?.getRandomValues) {
+        const bytes = new Uint8Array(16);
+        globalThis.crypto.getRandomValues(bytes);
+        id = [...bytes].map(b => b.toString(16).padStart(2, '0')).join('');
+      } else {
+        id = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2) + Date.now().toString(36);
+      }
+      store.setItem(sessionKey, id);
+      return id;
+    } catch {
+      return null;
+    }
+  }
+  function isStaticUnavailable(response) {
+    if (!storage() || !response) return false;
+    if (response.status === 404 || response.status === 405 || response.status === 501) return true;
+    const type = typeof response.headers?.get === 'function' ? response.headers.get('content-type') : null;
+    return !!(response.ok && type && !type.toLowerCase().includes('json'));
+  }
+  const cleanNotes = html => StudyCityControllers.sanitizeNotes ? StudyCityControllers.sanitizeNotes(html) : html;
   async function resetPrototype() {
     if (resetting || !saveLoaded || !game()) return;
     resetting = true;
@@ -74,7 +111,7 @@ globalThis.StudyCityControllers.saveController = function ({
         cityTutorialStep: s.cityTutorialStep,
         configured: !s.cityIntroPending
       },
-      notes: s.notes
+      notes: cleanNotes(s.notes)
     };
   }
   function saveError(show) {
@@ -105,6 +142,78 @@ globalThis.StudyCityControllers.saveController = function ({
     message.append(retry);
     stage.append(message);
   }
+  async function restoreSavedPayload(saved) {
+    const deadline = performance.now() + 10000;
+    while (!game()) {
+      if (performance.now() > deadline) throw Error('City unavailable');
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+    if (!validDuration(saved.settings?.studyDuration) || !validDuration(saved.settings?.breakDuration) || !Array.isArray(saved.settings?.websites) || !saved.settings.websites.every(x => typeof x === 'string') || !(saved.notes === null || typeof saved.notes === 'string') || !game().restoreState(saved.game)) throw Error('Invalid saved city');
+    Object.assign(s, {
+      websites: saved.settings.websites,
+      studyDuration: saved.settings.studyDuration,
+      breakDuration: saved.settings.breakDuration,
+      studyCustom: saved.settings.studyCustom ?? !durationPresets.study.includes(saved.settings.studyDuration),
+      breakCustom: saved.settings.breakCustom ?? !durationPresets.break.includes(saved.settings.breakDuration),
+      notes: cleanNotes(saved.notes),
+      bricksExplained: saved.settings.bricksExplained ?? saved.settings.configured,
+      plotExplained: saved.settings.plotExplained ?? (saved.settings.cityIntroComplete || saved.settings.configured),
+      constructionExplained: saved.settings.constructionExplained ?? !!(saved.settings.cityIntroComplete || saved.settings.configured),
+      roadExplained: saved.settings.roadExplained ?? !!(saved.settings.cityIntroComplete || saved.settings.configured),
+      cityTutorialStep: saved.settings.cityTutorialStep ?? null,
+      cityIntroPending: !saved.settings.configured,
+      cityIntroStarted: saved.settings.cityIntroStarted ?? saved.settings.configured,
+      cityIntroComplete: saved.settings.cityIntroComplete ?? saved.settings.configured,
+      tutorialRewardClaimed: saved.settings.tutorialRewardClaimed ?? !!(saved.settings.cityIntroComplete || saved.settings.configured),
+      pendingReward: saved.settings.pendingReward ?? null,
+      studyCompletionNotice: false,
+      cityFrom: !saved.settings.configured && saved.settings.cityIntroAwaitingContinue ? 'Intro' : null,
+      state: saved.settings.configured ? 'Ended' : saved.settings.cityIntroAwaitingContinue ? 'City' : saved.settings.cityIntroComplete ? 'Setup' : 'Onboarding',
+      tutorial: !saved.settings.configured
+    });
+    s.studyLeft = s.studyDuration * 60;
+    s.breakLeft = s.breakDuration * 60;
+    if (s.pendingReward) {
+      s.state = 'City';
+      s.cityFrom = s.pendingReward.kind === 'tutorial' ? 'Intro' : null;
+      // Keep an unviewed study receipt available behind the extension.
+      // Reloading neither opens the city nor replays the transient notice.
+      s.panelOpen = s.pendingReward.kind !== 'study';
+      if (s.pendingReward.kind === 'study') s.studyLeft = 0;
+    }
+    render(false);
+  }
+  async function loadLocal() {
+    const store = storage();
+    const raw = store?.getItem(localSaveKey);
+    if (!raw) return;
+    let saved;
+    try {
+      saved = JSON.parse(raw);
+    } catch {
+      try {
+        store.removeItem(localSaveKey);
+      } catch {}
+      return;
+    }
+    if (!saved || typeof saved !== 'object') {
+      try {
+        store.removeItem(localSaveKey);
+      } catch {}
+      return;
+    }
+    try {
+      await restoreSavedPayload(saved);
+    } catch (error) {
+      if (error?.message === 'Invalid saved city') {
+        try {
+          store.removeItem(localSaveKey);
+        } catch {}
+        return;
+      }
+      throw error;
+    }
+  }
   async function save() {
     if (!saveLoaded || !game()) return;
     captureNotes();
@@ -114,13 +223,30 @@ globalThis.StudyCityControllers.saveController = function ({
     }
     saveInFlight = true;
     try {
+      if (useLocal) {
+        const store = storage();
+        if (!store) throw Error('Save unavailable');
+        store.setItem(localSaveKey, JSON.stringify(savePayload()));
+        saveError(false);
+        return;
+      }
+      const sid = getSessionId();
+      const headers = sid
+        ? {'Content-Type': 'application/json', 'X-Study-City-Session': sid}
+        : {'Content-Type': 'application/json'};
       const response = await fetch('/api/save', {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json'
-        },
+        headers,
         body: JSON.stringify(savePayload())
       });
+      if (isStaticUnavailable(response)) {
+        useLocal = true;
+        const store = storage();
+        if (!store) throw Error('Save unavailable');
+        store.setItem(localSaveKey, JSON.stringify(savePayload()));
+        saveError(false);
+        return;
+      }
       if (!response.ok) throw Error('Save unavailable');
       saveError(false);
     } catch {
@@ -138,51 +264,20 @@ globalThis.StudyCityControllers.saveController = function ({
     cityFrame.inert = true;
     stage.setAttribute('aria-busy', 'true');
     try {
-      const response = await fetch('/api/save');
-      if (!response.ok) throw Error('Save unavailable');
-      const {
-        save: saved
-      } = await response.json();
-      if (saved) {
-        const deadline = performance.now() + 10000;
-        while (!game()) {
-          if (performance.now() > deadline) throw Error('City unavailable');
-          await new Promise(resolve => setTimeout(resolve, 25));
+      if (globalThis.location?.protocol === 'file:' && storage()) {
+        useLocal = true;
+        await loadLocal();
+      } else {
+        const sid = getSessionId();
+        const response = await (sid ? fetch('/api/save', {headers: {'X-Study-City-Session': sid}}) : fetch('/api/save'));
+        if (isStaticUnavailable(response)) {
+          useLocal = true;
+          await loadLocal();
+        } else {
+          if (!response.ok) throw Error('Save unavailable');
+          const {save: saved} = await response.json();
+          if (saved) await restoreSavedPayload(saved);
         }
-        if (!validDuration(saved.settings?.studyDuration) || !validDuration(saved.settings?.breakDuration) || !Array.isArray(saved.settings?.websites) || !saved.settings.websites.every(x => typeof x === 'string') || !(saved.notes === null || typeof saved.notes === 'string') || !game().restoreState(saved.game)) throw Error('Invalid saved city');
-        Object.assign(s, {
-          websites: saved.settings.websites,
-          studyDuration: saved.settings.studyDuration,
-          breakDuration: saved.settings.breakDuration,
-          studyCustom: saved.settings.studyCustom ?? !durationPresets.study.includes(saved.settings.studyDuration),
-          breakCustom: saved.settings.breakCustom ?? !durationPresets.break.includes(saved.settings.breakDuration),
-          notes: saved.notes,
-          bricksExplained: saved.settings.bricksExplained ?? saved.settings.configured,
-          plotExplained: saved.settings.plotExplained ?? (saved.settings.cityIntroComplete || saved.settings.configured),
-          constructionExplained: saved.settings.constructionExplained ?? !!(saved.settings.cityIntroComplete || saved.settings.configured),
-          roadExplained: saved.settings.roadExplained ?? !!(saved.settings.cityIntroComplete || saved.settings.configured),
-          cityTutorialStep: saved.settings.cityTutorialStep ?? null,
-          cityIntroPending: !saved.settings.configured,
-          cityIntroStarted: saved.settings.cityIntroStarted ?? saved.settings.configured,
-          cityIntroComplete: saved.settings.cityIntroComplete ?? saved.settings.configured,
-          tutorialRewardClaimed: saved.settings.tutorialRewardClaimed ?? !!(saved.settings.cityIntroComplete || saved.settings.configured),
-          pendingReward: saved.settings.pendingReward ?? null,
-          studyCompletionNotice: false,
-          cityFrom: !saved.settings.configured && saved.settings.cityIntroAwaitingContinue ? 'Intro' : null,
-          state: saved.settings.configured ? 'Ended' : saved.settings.cityIntroAwaitingContinue ? 'City' : saved.settings.cityIntroComplete ? 'Setup' : 'Onboarding',
-          tutorial: !saved.settings.configured
-        });
-        s.studyLeft = s.studyDuration * 60;
-        s.breakLeft = s.breakDuration * 60;
-        if (s.pendingReward) {
-          s.state = 'City';
-          s.cityFrom = s.pendingReward.kind === 'tutorial' ? 'Intro' : null;
-          // Keep an unviewed study receipt available behind the extension.
-          // Reloading neither opens the city nor replays the transient notice.
-          s.panelOpen = s.pendingReward.kind !== 'study';
-          if (s.pendingReward.kind === 'study') s.studyLeft = 0;
-        }
-        render(false);
       }
       saveLoaded = true;
       saveError(false);
@@ -199,11 +294,19 @@ globalThis.StudyCityControllers.saveController = function ({
   function flush() {
     if (saveLoaded && game()) {
       captureNotes();
+      if (useLocal) {
+        try {
+          storage()?.setItem(localSaveKey, JSON.stringify(savePayload()));
+        } catch {}
+        return;
+      }
+      const sid = getSessionId();
+      const headers = sid
+        ? {'Content-Type': 'application/json', 'X-Study-City-Session': sid}
+        : {'Content-Type': 'application/json'};
       fetch('/api/save', {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json'
-        },
+        headers,
         body: JSON.stringify(savePayload()),
         keepalive: true
       }).catch(() => {});

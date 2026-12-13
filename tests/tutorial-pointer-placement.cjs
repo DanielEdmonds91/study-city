@@ -1,6 +1,6 @@
 // Exercise the actual canvas renderer without browser automation.
 const assert=require('node:assert/strict');const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-const {createCanvas,loadImage}=require(require.resolve('@napi-rs/canvas',{paths:[process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES]}));
+const {createCanvas, loadImage} = require('./helpers/canvas.cjs');
 const root=path.resolve(__dirname,'..'),html=require('./helpers/source.cjs').citySource();
 const source=require('./helpers/source.cjs').cityParts(true).source;
 const completion=require('./helpers/source.cjs').cityParts().completion;
@@ -29,7 +29,7 @@ function visiblePlan(){
  assert.equal(ctx.window.fades.get(527).value,1,'the starter plan stays opaque');
  assert(!ctx.window.drawn.includes('road'),'warning stays hidden before the road section');
 }
-let b=fresh();events.click(event('click',b));assert.equal(g.snapshot().plots[527].planned.type,'residential','click-only tutorial placement creates a real plan');assert.equal(g.snapshot().bricks,40,'land and plan are charged once');events.click(event('click',b));assert.equal(g.snapshot().bricks,40,'repeat clicks cannot charge twice');
+let b=fresh();events.click(event('click',b));assert.equal(g.snapshot().plots[527].planned.type,'residential','click-only tutorial placement creates a real plan');assert.equal(g.snapshot().bricks,45,'land and plan are charged once');events.click(event('click',b));assert.equal(g.snapshot().bricks,45,'repeat clicks cannot charge twice');
 visiblePlan();
 const beforeZoom=JSON.stringify(g.exportState()),wide=g.getCamera();
 g.setTutorialLayout(true,false,527);
@@ -54,9 +54,9 @@ if(output)fs.writeFileSync(path.join(output,'road-warning.png'),canvas.toBuffer(
 g.setTutorialLayout(true,false);assert.deepEqual(g.getCamera(),close,'the road step starts its return without jumping');
 advance(210);assert(g.getCamera().scale>wide.scale&&g.getCamera().scale<close.scale);advance(210);assert.deepEqual(g.getCamera(),wide,'road placement returns to the original camera');
 motion.matches=true;g.setTutorialLayout(true,false,527);assert.equal(g.getCamera().scale,close.scale,'reduced motion uses the final close-up immediately');g.setTutorialLayout(true,false);assert.deepEqual(g.getCamera(),wide);motion.matches=false;
-b=fresh();events.pointerdown(event('pointerdown',b));events.pointerup(event('pointerup',b));events.click(event('click',b));assert.equal(g.snapshot().plots[527].planned.type,'residential');assert.equal(g.snapshot().bricks,40,'physical click remains a single purchase');
+b=fresh();events.pointerdown(event('pointerdown',b));events.pointerup(event('pointerup',b));events.click(event('click',b));assert.equal(g.snapshot().plots[527].planned.type,'residential');assert.equal(g.snapshot().bricks,45,'physical click remains a single purchase');
 visiblePlan();
-b=fresh();const wrong=g.getPlotBounds(528);events.click(event('click',wrong));assert.equal(g.snapshot().bricks,105,'wrong plot cannot bypass the tutorial restriction');assert.equal(g.snapshot().plots[527].planned,null);assert.equal(g.snapshot().selectedTool,null,'clicking outside the visible tutorial plot deselects the tool');g.choosePaintTool('residential');events.click(event('click',b));assert.equal(g.snapshot().bricks,40);
-g.setTutorialLayout(true,false,null,true);g.choosePaintTool('road');g.setTutorialAction(12,528);events.click(event('click',g.getPlotBounds(528)));assert.equal(g.snapshot().plots[528].terrain,'road');assert.equal(g.snapshot().bricks,15);events.click(event('click',g.getPlotBounds(528)));assert.equal(g.snapshot().bricks,15);assert.equal(g.getRoadWarningBounds(),null,'placing road access removes the warning');ctx.window.drawn.length=0;ctx.window.draw();assert(!ctx.window.drawn.includes('road'));
+b=fresh();const wrong=g.getPlotBounds(528);events.click(event('click',wrong));assert.equal(g.snapshot().bricks,105,'wrong plot cannot bypass the tutorial restriction');assert.equal(g.snapshot().plots[527].planned,null);assert.equal(g.snapshot().selectedTool,null,'clicking outside the visible tutorial plot deselects the tool');g.choosePaintTool('residential');events.click(event('click',b));assert.equal(g.snapshot().bricks,45);
+g.setTutorialLayout(true,false,null,true);g.choosePaintTool('road');g.setTutorialAction(12,528);events.click(event('click',g.getPlotBounds(528)));assert.equal(g.snapshot().plots[528].terrain,'road');assert.equal(g.snapshot().bricks,25);events.click(event('click',g.getPlotBounds(528)));assert.equal(g.snapshot().bricks,25);assert.equal(g.getRoadWarningBounds(),null,'placing road access removes the warning');ctx.window.drawn.length=0;ctx.window.draw();assert(!ctx.window.drawn.includes('road'));
 console.log('PASS: actual canvas tutorial plans stay visible after clicks and later redraws; pointer gestures place plans and roads once; wrong plots remain blocked.');
 })().catch(err=>{console.error(err);process.exitCode=1});

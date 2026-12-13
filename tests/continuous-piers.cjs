@@ -1,7 +1,7 @@
 // Exercise the actual canvas renderer without browser automation.
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-const {createCanvas,loadImage}=require(require.resolve('@napi-rs/canvas',{paths:[process.env.CODEX_PRIMARY_RUNTIME_NODE_MODULES]}));
+const {createCanvas, loadImage} = require('./helpers/canvas.cjs');
 const root=path.resolve(__dirname,'..'),html=require('./helpers/source.cjs').citySource();
 const source=require('./helpers/source.cjs').cityParts(false).source;
 const completion=require('./helpers/source.cjs').cityParts().completion;
@@ -11,11 +11,11 @@ const nodes={map:canvas};function node(id){return nodes[id]??=( {hidden:true,sty
 const ctx={performance:{now:()=>0},requestAnimationFrame:()=>1,cancelAnimationFrame(){},embedded:true,$:node,clearTimeout(){},window:{innerWidth:1000,devicePixelRatio:1},document:{documentElement:{classList:{contains(){return false}}}}};
 vm.runInNewContext(fs.readFileSync(path.join(root,'public/city-map.js'),'utf8')+'\n'+fs.readFileSync(path.join(root,'public/city-rules.js'),'utf8')+'\n'+fs.readFileSync(path.join(root,'public/building-assets.js'),'utf8')+'\n'+source+'\n'+completion+'\nrender=()=>{draw()};toast=()=>{};'+game+';window.game=game;window.art=artwork;window.draw=draw;window.piers=pierLayout;window.drawPiers=drawPiers;window.assetBox=assetBox;setup();',ctx);
 (async()=>{
-const dir=process.env.STUDY_CITY_PIER_QA_OUTPUT||'/workspace/scratch/fd3f7473c185/continuous-piers-qa';fs.mkdirSync(dir,{recursive:true});
+const dir=process.env.STUDY_CITY_PIER_QA_OUTPUT||process.env.STUDY_CITY_QA_OUTPUT||path.join(require('node:os').tmpdir(),'study-city-continuous-piers-qa');fs.mkdirSync(dir,{recursive:true});
 for(const [key,a]of Object.entries(ctx.CITY_ASSETS).flatMap(([k,a])=>a.vertical?[[k,a],[a.vertical.key,a.vertical]]:[[k,a]]))for(const k of [key,a.constructionKey,...(a.bodyKey?[a.bodyKey]:[])])ctx.window.art[k]=await loadImage(path.join(root,'public/assets/buildings',k+'.svg'));
 for(const k of ['road','land','depth-left','depth-right','water-depth-left','water-depth-right'])ctx.window.art[k]=await loadImage(path.join(root,'public/assets',k+'.svg'));
 const g=ctx.window.game,perimeter=()=>ctx.window.piers().edges.reduce((s,e)=>s+e.high-e.low,0);
-function fixture(buildings){g.reset();const s=g.exportState();s.bricks=5000;s.maxLevel=3;for(let r=15;r<=18;r++)for(let c=14;c<=20;c++){const t=s.cells[r*32+c];t.owned=true;t.terrain=r===15?'road':'water';}
+function fixture(buildings){g.reset();const s=g.exportState();s.bricks=5000;s.maxLevel=3;s.planHintSeen=true;s.roadHintSeen=true;for(let r=15;r<=18;r++)for(let c=14;c<=20;c++){const t=s.cells[r*32+c];t.owned=true;t.terrain=r===15?'road':'water';}
  for(const [i,type,level,variant,vertical]of buildings){const plots=level===1?[i]:level===2?(vertical?[i,i+32]:[i,i+1]):[i,i+1,i+32,i+33];s.cells[i].building={type,level,variant,plots,paidBricks:100};}
  assert(g.restoreState(s));return s;
 }
