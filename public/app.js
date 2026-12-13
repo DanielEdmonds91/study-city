@@ -34,10 +34,48 @@
   const nextRate = () => Math.min(8, s.rate * 2);
   function scale() {
     const controls = document.getElementById('prototypeTestControls');
-    const testSpace = controls ? (controls.offsetHeight || 84) + 24 : 0;
-    const factor = Math.min(innerWidth / 1512, Math.max(1, innerHeight - testSpace) / 982);
+    const topBar = document.getElementById('responsiveBar');
+    const vw = Math.max(1, (typeof visualViewport !== 'undefined' && visualViewport?.width) || innerWidth);
+    const vh = Math.max(1, (typeof visualViewport !== 'undefined' && visualViewport?.height) || innerHeight);
+    const testSpace = controls && !controls.hidden ? (controls.offsetHeight || 48) + 24 : 0;
+    const hasAppState = typeof s !== 'undefined' && !!document.body?.classList;
+    const isNarrow = hasAppState && vw <= 900;
+    if (topBar) topBar.hidden = !isNarrow;
+    const topSpace = isNarrow && topBar && !topBar.hidden ? (topBar.offsetHeight || 48) + 8 : 0;
+    const focused = isNarrow && !s.forceFullView;
+    let cropX = 0, cropY = 0, cropW = 1512, cropH = 982, focusedWeb = false;
+    if (focused) {
+      if (s.panelOpen) {
+        if (s.state === 'City') {
+          cropX = 744; cropY = 76; cropW = 768; cropH = 828;
+        } else {
+          cropX = 1064; cropY = 76; cropW = 448;
+          cropH = ['Study', 'Away', 'Warning', 'Return', 'Break'].includes(s.state) ? 906 : 828;
+        }
+      } else {
+        focusedWeb = true; cropY = 84; cropH = 898;
+        if (s.page === 'Study') { cropX = 0; cropW = 768; }
+        else if (s.page === 'Video') { cropX = 0; cropW = 944; }
+        else if (s.page === 'YouTube') { cropX = 0; cropW = 980; }
+        else { cropX = 256; cropW = 1000; }
+      }
+    }
+    if (hasAppState) {
+      document.body.classList.toggle('viewport-focused', focused);
+      document.body.classList.toggle('viewport-focused-web', focusedWeb);
+    }
+    const padX = hasAppState ? (vw > 960 ? 16 : 0) : 0;
+    const padY = hasAppState ? (vh > 640 ? 12 : 0) : 0;
+    const availW = Math.max(1, vw - padX * 2);
+    const availH = Math.max(1, vh - topSpace - testSpace - padY * 2);
+    let factor = Math.min(availW / cropW, availH / cropH);
+    if (focused) factor = Math.min(factor, 1.15);
+    const boxLeft = padX + Math.max(0, (availW - cropW * factor) / 2);
+    const boxTop = topSpace + padY + Math.max(0, (availH - cropH * factor) / 2);
     stage.style.transform = `scale(${factor})`;
-    stage.style.left = `${Math.max(0, (innerWidth - 1512 * factor) / 2)}px`;
+    stage.style.left = `${boxLeft - cropX * factor}px`;
+    stage.style.top = `${boxTop - cropY * factor}px`;
+    stage.style.clipPath = focused ? `inset(${cropY}px ${Math.max(0, 1512 - cropX - cropW)}px ${Math.max(0, 982 - cropY - cropH)}px ${cropX}px round 10px)` : '';
   }
   addEventListener('resize', scale);
   scale();
@@ -175,10 +213,18 @@
     getDisplayBalance: () => rewards.displayBalance()
   });
   function render(...args) {
-    return view.render(...args);
+    const res = view.render(...args);
+    scale();
+    syncResponsiveBar();
+    positionBricksGuide();
+    rewards.position();
+    studyNotification.position();
+    return res;
   }
   function update(...args) {
-    return view.update(...args);
+    const res = view.update(...args);
+    syncResponsiveBar();
+    return res;
   }
   const setup = StudyCityControllers.setupControls({
     s,
@@ -375,11 +421,67 @@
   function loadSave(...args) {
     return persistence.loadSave(...args);
   }
+  function syncResponsiveBar() {
+    const topBar = document.getElementById('responsiveBar');
+    if (!topBar) return;
+    const tabStudy = document.getElementById('respTabStudy');
+    const tabYoutube = document.getElementById('respTabYoutube');
+    const togglePanel = document.getElementById('respTogglePanel');
+    const toggleView = document.getElementById('respToggleView');
+    if (tabStudy) tabStudy.setAttribute('aria-pressed', String(!s.panelOpen && s.page === 'Study'));
+    if (tabYoutube) tabYoutube.setAttribute('aria-pressed', String(!s.panelOpen && ['YouTube', 'Video'].includes(s.page)));
+    if (togglePanel) {
+      let text = 'Study City';
+      if (s.studyCompletionNotice) text = 'Break ready!';
+      else if (s.panelOpen) text = 'Hide panel';
+      else if (s.state === 'Study') text = 'Study · ' + Math.ceil(s.studyLeft / 60) + 'm';
+      else if (['City', 'Break', 'Return', 'Extended'].includes(s.state)) {
+        text = 'Break · ' + fmt(s.state === 'Return' ? s.reminderLeft : s.breakLeft);
+      }
+      togglePanel.textContent = text;
+      togglePanel.classList.toggle('is-attention', !!s.studyCompletionNotice);
+      togglePanel.setAttribute('aria-pressed', String(!!s.panelOpen));
+    }
+    if (toggleView) {
+      toggleView.textContent = s.forceFullView ? 'Focus view' : 'Full view';
+      toggleView.setAttribute('aria-pressed', String(!!s.forceFullView));
+    }
+  }
+  document.getElementById('responsiveBar')?.addEventListener('click', e => {
+    const btn = e.target.closest('[data-resp-action]');
+    if (!btn) return;
+    const action = btn.dataset.respAction;
+    if (action === 'study') {
+      s.panelOpen = false;
+      navigate('Study');
+    } else if (action === 'youtube') {
+      if (!['Study', 'Recovered'].includes(s.state)) s.panelOpen = false;
+      navigate(s.tabPages.YouTube || 'YouTube');
+    } else if (action === 'panel') {
+      if (s.studyCompletionNotice) studyNotification.dismiss();
+      reopen();
+    } else if (action === 'view') {
+      s.forceFullView = !s.forceFullView;
+      scale();
+      syncResponsiveBar();
+      positionBricksGuide();
+      rewards.position();
+      studyNotification.position();
+    }
+  });
   resetButton.addEventListener('click', () => persistence.resetPrototype());
   addEventListener('pagehide', () => persistence.flush());
   addEventListener('resize', positionBricksGuide);
   addEventListener('resize', () => rewards.position());
   addEventListener('resize', () => studyNotification.position());
+  const repositionAll = () => {
+    scale();
+    positionBricksGuide();
+    rewards.position();
+    studyNotification.position();
+  };
+  globalThis.visualViewport?.addEventListener?.('resize', repositionAll);
+  addEventListener('orientationchange', repositionAll);
   addEventListener('study-city-keywords', positionBricksGuide);
   setInterval(() => {
     const now = performance.now();
