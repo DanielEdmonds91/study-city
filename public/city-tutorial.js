@@ -249,6 +249,7 @@ globalThis.StudyCityControllers.cityTutorial = function ({
     game()?.setTutorialLayout?.(active, active && !game()?.exportState?.()?.cells[guideStartPlot()]?.owned, active && [13, 14].includes(step) ? guideStartPlot() : null, active && [14, 9].includes(step));
     return layout;
   }
+  const stageSize = () => ({w: Number(stage.dataset?.stageWidth) || 1512, h: Number(stage.dataset?.stageHeight) || 982});
   function positionCursorCost(origin) {
     const overlay = document.getElementById('bricksGuide');
     const cutout = overlay?.querySelector('#guideCursorCostCutout');
@@ -264,8 +265,9 @@ globalThis.StudyCityControllers.cityTutorial = function ({
       return;
     }
     if (!origin) {
+      const {w: stageW} = stageSize();
       const stageBounds = stage.getBoundingClientRect();
-      const factor = stageBounds.width / 1512;
+      const factor = stageBounds.width / stageW;
       const frameBounds = cityFrame.getBoundingClientRect();
       origin = {x: (frameBounds.left - stageBounds.left) / factor, y: (frameBounds.top - stageBounds.top) / factor};
     }
@@ -297,8 +299,16 @@ globalThis.StudyCityControllers.cityTutorial = function ({
     // Positioning must not rebuild the toolbar between pointerup and click.
     const layout = cityGuideLayout(),
       step = requiredCityStep();
+    const {w: stageW, h: stageH} = stageSize();
+    const art = overlay.querySelector('.guide-overlay-art');
+    art?.setAttribute?.('viewBox', `0 0 ${stageW} ${stageH}`);
+    for (const id of ['#guideMaskBg', '#guideDimBackdrop']) {
+      const rect = overlay.querySelector(id);
+      rect?.setAttribute?.('width', String(stageW));
+      rect?.setAttribute?.('height', String(stageH));
+    }
     const stageBounds = stage.getBoundingClientRect(),
-      factor = stageBounds.width / 1512;
+      factor = stageBounds.width / stageW;
     const frameBounds = cityFrame.getBoundingClientRect();
     const origin = {
       x: (frameBounds.left - stageBounds.left) / factor,
@@ -439,7 +449,8 @@ globalThis.StudyCityControllers.cityTutorial = function ({
     overlay.setAttribute('aria-modal', 'true');
     overlay.setAttribute('aria-labelledby', 'bricksGuideTitle');
     overlay.setAttribute('aria-describedby', 'bricksGuideText');
-    overlay.innerHTML = '<svg class="guide-overlay-art" viewBox="0 0 1512 982" aria-hidden="true"><defs><mask id="guideDimMask"><rect width="1512" height="982" fill="white"/><rect id="guideTargetCutout" rx="8" fill="black"/><rect id="guideCursorCostCutout" rx="6" width="0" height="0" fill="black" fill-opacity="0"/></mask></defs><rect width="1512" height="982" fill="#202124" fill-opacity=".55" mask="url(#guideDimMask)"/><path class="guide-connector guide-connector-halo"/><path class="guide-connector guide-connector-blue"/></svg><div class="bricks-guide-highlight' + (second ? ' guide-plot-target' : '') + '" aria-hidden="true">' + (second ? '<svg class="guide-plot-glow" viewBox="0 0 100 72" aria-hidden="true"><path d="M50 6 L94 28 L50 50 L6 28 Z"/></svg>' : '') + '</div><section class="bricks-guide-card"><h2 id="bricksGuideTitle"></h2><p id="bricksGuideText"></p><p class="bricks-guide-action"></p><p class="bricks-guide-study"></p></section>';
+    const {w: stageW, h: stageH} = stageSize();
+    overlay.innerHTML = `<svg class="guide-overlay-art" viewBox="0 0 ${stageW} ${stageH}" aria-hidden="true"><defs><mask id="guideDimMask"><rect id="guideMaskBg" width="${stageW}" height="${stageH}" fill="white"/><rect id="guideTargetCutout" rx="8" fill="black"/><rect id="guideCursorCostCutout" rx="6" width="0" height="0" fill="black" fill-opacity="0"/></mask></defs><rect id="guideDimBackdrop" width="${stageW}" height="${stageH}" fill="#202124" fill-opacity=".55" mask="url(#guideDimMask)"/><path class="guide-connector guide-connector-halo"/><path class="guide-connector guide-connector-blue"/></svg><div class="bricks-guide-highlight` + (second ? ' guide-plot-target' : '') + '" aria-hidden="true">' + (second ? '<svg class="guide-plot-glow" viewBox="0 0 100 72" aria-hidden="true"><path d="M50 6 L94 28 L50 50 L6 28 Z"/></svg>' : '') + '</div><section class="bricks-guide-card"><h2 id="bricksGuideTitle"></h2><p id="bricksGuideText"></p><p class="bricks-guide-action"></p><p class="bricks-guide-study"></p></section>';
     const copy = cityGuideCopy(step);
     overlay.querySelector('h2').textContent = copy.title;
     overlay.querySelector('#bricksGuideText').innerHTML = (step === 13 ? '<strong>Important:</strong> ' : '') + guideBrickText(copy.text);

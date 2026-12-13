@@ -58,8 +58,9 @@ function createAppHarness(width, height) {
     'respTogglePanel', 'respToggleView'
   ];
   const elements = Object.fromEntries(ids.map(id => [id, makeElement(id)]));
-  elements.prototypeTestControls.offsetHeight = 50;
-  elements.responsiveBar.offsetHeight = 46;
+  const dockH = 42;
+  elements.prototypeTestControls.offsetHeight = dockH;
+  elements.responsiveBar.offsetHeight = 44;
   elements.cityFrame.contentWindow = {
     studyCity: {
       snapshot: () => ({bricks: 25, infiniteBricks: false}),
@@ -97,14 +98,16 @@ function createAppHarness(width, height) {
   );
   assert.notEqual(patched, source, 'appSource patch hook matched');
   vm.runInNewContext(patched, ctx);
-  return {ctx, elements, listeners, body, ...ctx.window.test};
+  return {ctx, elements, listeners, body, dockH, ...ctx.window.test};
 }
 
 function parseTransform(stage) {
   const scale = Number(stage.style.transform.match(/scale\(([^)]+)\)/)[1]);
   const left = parseFloat(stage.style.left);
   const top = parseFloat(stage.style.top);
-  return {scale, left, top, clipPath: stage.style.clipPath || ''};
+  const width = parseFloat(stage.style.width);
+  const height = parseFloat(stage.style.height);
+  return {scale, left, top, width, height, clipPath: stage.style.clipPath || ''};
 }
 
 function parseClip(clipPath) {
@@ -119,50 +122,60 @@ function parseClip(clipPath) {
   };
 }
 
-// 1. Desktop and laptop viewports keep the full simulated browser centered above the compact dock.
-for (const [vw, vh] of [[1920, 1080], [1440, 800], [1280, 720], [999, 731]]) {
+// 1. Desktop, laptop, and ultrawide viewports stretch edge-to-edge above the flush footer bar.
+for (const [vw, vh] of [[1920, 940], [1536, 740], [1440, 800], [1280, 720], [999, 731], [2560, 1320]]) {
   const h = createAppHarness(vw, vh);
-  const {scale, left, top, clipPath} = parseTransform(h.elements.stage);
+  const {scale, left, top, width, height, clipPath} = parseTransform(h.elements.stage);
   assert.equal(h.elements.responsiveBar.hidden, true, `top bar hidden at ${vw}x${vh}`);
+  assert.equal(h.body.classList.contains('viewport-fluid'), true, `viewport-fluid set at ${vw}x${vh}`);
   assert.equal(h.body.classList.contains('viewport-focused'), false);
+  assert.equal(h.body.classList.contains('viewport-focused-web'), false);
   assert.equal(clipPath, '');
-  assert(left >= 0 && left + 1512 * scale <= vw + 0.05, `fits horizontally at ${vw}x${vh}`);
-  assert(top >= 0 && top + 982 * scale <= vh - (50 + 24) + 0.05, `stays above bottom dock at ${vw}x${vh}`);
+  assert.equal(left, 0, `flush left at ${vw}x${vh}`);
+  assert.equal(top, 0, `flush top at ${vw}x${vh}`);
+  assert(Math.abs(width * scale - vw) <= 0.1, `fills 100% width with zero grey margins at ${vw}x${vh}`);
+  assert(Math.abs(height * scale - (vh - h.dockH)) <= 0.1, `fills height cleanly down to flush dock at ${vw}x${vh}`);
+  assert.equal(Number(h.elements.stage.dataset.stageWidth), width);
+  assert.equal(Number(h.elements.stage.dataset.stageHeight), height);
 }
 
 // 2. Tablet & mobile viewports focus on the active panel or web tab, and scale up legibly.
 for (const [vw, vh] of [[768, 1024], [390, 844], [320, 568], [844, 390]]) {
   const h = createAppHarness(vw, vh);
   assert.equal(h.elements.responsiveBar.hidden, false, `top bar visible at ${vw}x${vh}`);
+  assert.equal(h.body.classList.contains('viewport-fluid'), false);
   assert.equal(h.body.classList.contains('viewport-focused'), true);
   assert.equal(h.body.classList.contains('viewport-focused-web'), false);
+  assert.equal(h.elements.stage.style.width, '1512px');
+  assert.equal(h.elements.stage.style.height, '982px');
 
-  // Onboarding / narrow panel state (cropW = 448).
+  // Onboarding / narrow panel state (cropW = 448, cropH = 812).
   const narrow = parseTransform(h.elements.stage);
   const narrowClip = parseClip(narrow.clipPath);
   assert.equal(narrowClip.cropW, 448);
+  assert.equal(narrowClip.cropH, 812);
   assert(narrow.left + 1512 * narrow.scale <= vw + 0.05, `narrow panel right fits ${vw}x${vh}`);
-  assert(narrow.top + (narrowClip.cropY + narrowClip.cropH) * narrow.scale <= vh - 74 + 0.05, `narrow panel clears bottom dock at ${vw}x${vh}`);
+  assert(narrow.top + (narrowClip.cropY + narrowClip.cropH) * narrow.scale <= vh - h.dockH + 0.05, `narrow panel clears flush dock at ${vw}x${vh}`);
   if (vw === 390 && vh === 844) {
     assert(narrow.scale > 0.8, `390x844 panel scale (${narrow.scale}) is >3x desktop shrink (390/1512=0.258)`);
   }
 
-  // Study state with Prototype controls (Skip ahead) visible -> cropH = 906.
+  // Study state with Prototype controls (Skip ahead) visible -> cropH = 890.
   h.s.state = 'Study';
   h.s.panelOpen = true;
   h.scale();
   const studyClip = parseClip(h.elements.stage.style.clipPath);
   assert.equal(studyClip.cropW, 448);
-  assert.equal(studyClip.cropH, 906);
+  assert.equal(studyClip.cropH, 890);
 
-  // Expanded City state -> cropW = 768, cropH = 828.
+  // Expanded City state -> cropW = 768, cropH = 812.
   h.s.state = 'City';
   h.s.panelOpen = true;
   h.scale();
   const city = parseTransform(h.elements.stage);
   const cityClip = parseClip(city.clipPath);
   assert.equal(cityClip.cropW, 768);
-  assert.equal(cityClip.cropH, 828);
+  assert.equal(cityClip.cropH, 812);
   assert(city.left + 1512 * city.scale <= vw + 0.05, `city panel right fits ${vw}x${vh}`);
   if (vw === 768 && vh === 1024) assert.equal(city.scale, 1, 'iPad shows City at full 100% scale');
   if (vw === 390 && vh === 844) assert(city.scale > 0.5, 'iPhone renders City >50% scale');
@@ -210,9 +223,14 @@ for (const [vw, vh] of [[768, 1024], [390, 844], [320, 568], [844, 390]]) {
 
 // 3. CSS & HTML contracts check.
 const css = fs.readFileSync(path.join(root, 'public/app.css'), 'utf8');
+const html = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8');
 assert(css.includes('100dvh'));
 assert(css.includes('.responsive-bar'));
+assert(css.includes('body.viewport-fluid'));
 assert(css.includes('body.viewport-focused-web'));
 assert(css.includes('body.city-fullscreen #responsiveBar{display:none!important}'));
+assert(html.includes('app.css?v=responsive-fluid-1'));
+assert(html.includes('city-tutorial.js?v=responsive-fluid-1'));
+assert(html.includes('app.js?v=responsive-fluid-1'));
 
-console.log('PASS: desktop centering, compact dock, focused mobile/tablet crops, live responsive bar, and Full view toggle.');
+console.log('PASS: fluid desktop edge-to-edge fill, flush dock, focused mobile/tablet crops, live responsive bar, Full view toggle, and cache-busting contracts.');

@@ -37,20 +37,59 @@
     const topBar = document.getElementById('responsiveBar');
     const vw = Math.max(1, (typeof visualViewport !== 'undefined' && visualViewport?.width) || innerWidth);
     const vh = Math.max(1, (typeof visualViewport !== 'undefined' && visualViewport?.height) || innerHeight);
-    const testSpace = controls && !controls.hidden ? (controls.offsetHeight || 48) + 24 : 0;
     const hasAppState = typeof s !== 'undefined' && !!document.body?.classList;
-    const isNarrow = hasAppState && vw <= 900;
+    if (!hasAppState) {
+      const testSpace = controls && !controls.hidden ? (controls.offsetHeight || 48) + 24 : 0;
+      const factor = Math.min(vw / 1512, Math.max(1, vh - testSpace) / 982);
+      stage.style.width = '1512px';
+      stage.style.height = '982px';
+      stage.style.transform = `scale(${factor})`;
+      stage.style.left = `${(vw - 1512 * factor) / 2}px`;
+      stage.style.top = `${Math.max(0, (vh - testSpace - 982 * factor) / 2)}px`;
+      stage.style.clipPath = '';
+      return;
+    }
+    const isNarrow = vw <= 900;
     if (topBar) topBar.hidden = !isNarrow;
-    const topSpace = isNarrow && topBar && !topBar.hidden ? (topBar.offsetHeight || 48) + 8 : 0;
+    const topSpace = isNarrow && topBar && !topBar.hidden ? (topBar.offsetHeight || 44) + 8 : 0;
+    const testSpace = controls && !controls.hidden ? (controls.offsetHeight || 42) : 0;
+    const availW = vw;
+    const availH = Math.max(1, vh - topSpace - testSpace);
     const focused = isNarrow && !s.forceFullView;
+    const isFluid = !isNarrow;
+    if (isFluid) {
+      const factor = Math.min(1.15, availW / 1512, availH / 982);
+      const stageW = Math.max(1512, availW / factor);
+      const stageH = Math.max(982, availH / factor);
+      stage.style.width = `${stageW}px`;
+      stage.style.height = `${stageH}px`;
+      stage.style.transform = `scale(${factor})`;
+      stage.style.left = '0px';
+      stage.style.top = '0px';
+      stage.style.clipPath = '';
+      if (stage.dataset) {
+        stage.dataset.stageWidth = String(stageW);
+        stage.dataset.stageHeight = String(stageH);
+      }
+      document.body.classList.toggle('viewport-fluid', true);
+      document.body.classList.toggle('viewport-focused', false);
+      document.body.classList.toggle('viewport-focused-web', false);
+      return;
+    }
+    stage.style.width = '1512px';
+    stage.style.height = '982px';
+    if (stage.dataset) {
+      stage.dataset.stageWidth = '1512';
+      stage.dataset.stageHeight = '982';
+    }
     let cropX = 0, cropY = 0, cropW = 1512, cropH = 982, focusedWeb = false;
     if (focused) {
       if (s.panelOpen) {
         if (s.state === 'City') {
-          cropX = 744; cropY = 76; cropW = 768; cropH = 828;
+          cropX = 744; cropY = 84; cropW = 768; cropH = 812;
         } else {
-          cropX = 1064; cropY = 76; cropW = 448;
-          cropH = ['Study', 'Away', 'Warning', 'Return', 'Break'].includes(s.state) ? 906 : 828;
+          cropX = 1064; cropY = 84; cropW = 448;
+          cropH = ['Study', 'Away', 'Warning', 'Return', 'Break'].includes(s.state) ? 890 : 812;
         }
       } else {
         focusedWeb = true; cropY = 84; cropH = 898;
@@ -60,22 +99,17 @@
         else { cropX = 256; cropW = 1000; }
       }
     }
-    if (hasAppState) {
-      document.body.classList.toggle('viewport-focused', focused);
-      document.body.classList.toggle('viewport-focused-web', focusedWeb);
-    }
-    const padX = hasAppState ? (vw > 960 ? 16 : 0) : 0;
-    const padY = hasAppState ? (vh > 640 ? 12 : 0) : 0;
-    const availW = Math.max(1, vw - padX * 2);
-    const availH = Math.max(1, vh - topSpace - testSpace - padY * 2);
     let factor = Math.min(availW / cropW, availH / cropH);
     if (focused) factor = Math.min(factor, 1.15);
-    const boxLeft = padX + Math.max(0, (availW - cropW * factor) / 2);
-    const boxTop = topSpace + padY + Math.max(0, (availH - cropH * factor) / 2);
+    const boxLeft = Math.max(0, (availW - cropW * factor) / 2);
+    const boxTop = topSpace + Math.max(0, (availH - cropH * factor) / 2);
     stage.style.transform = `scale(${factor})`;
     stage.style.left = `${boxLeft - cropX * factor}px`;
     stage.style.top = `${boxTop - cropY * factor}px`;
     stage.style.clipPath = focused ? `inset(${cropY}px ${Math.max(0, 1512 - cropX - cropW)}px ${Math.max(0, 982 - cropY - cropH)}px ${cropX}px round 10px)` : '';
+    document.body.classList.toggle('viewport-fluid', false);
+    document.body.classList.toggle('viewport-focused', focused);
+    document.body.classList.toggle('viewport-focused-web', focusedWeb);
   }
   addEventListener('resize', scale);
   scale();
